@@ -1042,9 +1042,17 @@ function resetProject() {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, c2.width, c2.height);
   }
+
+  // Clear Plano de Corte (peças, ferragens e mapa da chapa)
+  mcPieces = [];
+  mcHardware = [];
+  updateMaxCutUI();
 }
 
-if ($('btnNew')) $('btnNew').addEventListener('click', resetProject);
+if ($('btnNew')) $('btnNew').addEventListener('click', () => {
+  resetProject();
+  showToast('Novo projeto iniciado — tudo zerado!');
+});
 
 // Init blank so user starts clean without pre-filled measurements
 renderMaterialsUI();
