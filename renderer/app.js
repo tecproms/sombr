@@ -919,12 +919,21 @@ $('btnClearPieces').addEventListener('click', () => {
   updateMaxCutUI();
 });
 
+let editingPieceIdx = -1;
+
 $('btnAddPiece').addEventListener('click', () => {
-  const name = ($('newPieceName').value || '').trim() || `Peça ${mcPieces.length + 1}`;
+  const name = ($('newPieceName').value || '').trim() || `Peça ${editingPieceIdx >= 0 ? editingPieceIdx + 1 : mcPieces.length + 1}`;
   const qty = Math.max(1, parseInt($('newPieceQty').value) || 1);
   const w = Math.max(1, parseFloat($('newPieceW').value) || 40);
   const h = Math.max(1, parseFloat($('newPieceH').value) || 30);
-  mcPieces.push({ name, qty, w, h });
+  if (editingPieceIdx >= 0 && editingPieceIdx < mcPieces.length) {
+    mcPieces[editingPieceIdx] = { name, qty, w, h };
+    editingPieceIdx = -1;
+    $('btnAddPiece').textContent = '+ Adicionar Peça';
+    showToast(`Peça "${name}" atualizada!`);
+  } else {
+    mcPieces.push({ name, qty, w, h });
+  }
   $('newPieceName').value = '';
   updateMaxCutUI();
 });
@@ -940,7 +949,30 @@ $('btnAddHw').addEventListener('click', () => {
   updateMaxCutUI();
 });
 
-window.removeMcPiece = idx => { mcPieces.splice(idx, 1); updateMaxCutUI(); };
+window.editMcPiece = idx => {
+  const p = mcPieces[idx];
+  if (!p) return;
+  editingPieceIdx = idx;
+  $('newPieceName').value = p.name;
+  $('newPieceQty').value = p.qty;
+  $('newPieceW').value = p.w;
+  $('newPieceH').value = p.h;
+  $('btnAddPiece').textContent = '💾 Salvar Edição';
+  $('newPieceW').focus();
+  $('newPieceW').select();
+  showToast(`Editando "${p.name}" — altere e clique em Salvar Edição`);
+};
+
+window.removeMcPiece = idx => {
+  if (editingPieceIdx === idx) {
+    editingPieceIdx = -1;
+    $('btnAddPiece').textContent = '+ Adicionar Peça';
+  } else if (editingPieceIdx > idx) {
+    editingPieceIdx--;
+  }
+  mcPieces.splice(idx, 1);
+  updateMaxCutUI();
+};
 window.removeMcHw = idx => { mcHardware.splice(idx, 1); updateMaxCutUI(); };
 
 if ($('btnReoptimize')) {
@@ -1028,7 +1060,10 @@ function updateMaxCutUI() {
         <td class="text-right">R$ ${fmt(pCost, 2)}</td>
         <td class="text-right" style="color:var(--cyan);">R$ ${fmt(pSale, 2)}</td>
         <td class="text-right" style="color:var(--green);">+R$ ${fmt(pProfit, 2)}</td>
-        <td class="text-center"><button class="btn" style="padding:1px 6px;font-size:10px;" onclick="removeMcPiece(${i})">✕</button></td>
+        <td class="text-center" style="white-space:nowrap;">
+          <button class="btn" style="padding:1px 6px;font-size:10px;margin-right:3px;" title="Editar peça" onclick="editMcPiece(${i})">✏️</button>
+          <button class="btn" style="padding:1px 6px;font-size:10px;" title="Remover peça" onclick="removeMcPiece(${i})">✕</button>
+        </td>
       </tr>`;
     }).join('')
     : '<tr><td colspan="7" class="text-center" style="color:var(--muted);">Adicione peças ou clique em "📥 Da Caixa"</td></tr>';
