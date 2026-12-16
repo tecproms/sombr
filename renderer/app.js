@@ -1052,3 +1052,25 @@ applySelectedMaterial();
 $('segPortType').querySelector('[data-val="slot"]').click();
 resetProject();
 updateMaxCutUI();
+
+function loadProjectFromOS(data) {
+  if (!data || !data.content) return;
+  try {
+    applyConfig(JSON.parse(data.content));
+    const baseName = (data.filePath || '').split(/[\\/]/).pop() || 'Projeto .sombr';
+    showToast(`Projeto carregado: ${baseName}`);
+  } catch (err) {
+    showToast('Erro ao abrir arquivo .sombr');
+  }
+}
+
+if (window.elisaDesktop) {
+  if (window.elisaDesktop.onOpenFile) {
+    window.elisaDesktop.onOpenFile(loadProjectFromOS);
+  }
+  if (window.elisaDesktop.getInitialFile) {
+    window.elisaDesktop.getInitialFile().then((res) => {
+      if (res && res.ok) loadProjectFromOS(res);
+    });
+  }
+}

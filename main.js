@@ -7,6 +7,54 @@ const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com/tecproms/sombr/main/r
 const UPDATE_FILES = ['index.html', 'styles.css', 'engine.js', 'cad2d.js', 'maxcut.js', 'app.js', 'logo.png'];
 
 let mainWindow;
+let pendingOpenFile = findSombrArg(process.argv);
+
+function findSombrArg(argv) {
+  if (!Array.isArray(argv)) return null;
+  for (let i = 1; i < argv.length; i++) {
+    const arg = argv[i];
+    if (!arg || arg.startsWith('-')) continue;
+    if (/\.(sombr|json)$/i.test(arg) && fs.existsSync(arg)) {
+      return arg;
+    }
+  }
+  return null;
+}
+
+function sendFileToRenderer(filePath) {
+  if (!mainWindow || !filePath || !fs.existsSync(filePath)) return;
+  try {
+    const content = fs.readFileSync(filePath, 'utf-8');
+    mainWindow.webContents.send('project:opened-from-os', { filePath, content });
+  } catch (err) {
+    // ignore read errors
+  }
+}
+
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, commandLine) => {
+    const filePath = findSombrArg(commandLine);
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+      if (filePath) sendFileToRenderer(filePath);
+    } else if (filePath) {
+      pendingOpenFile = filePath;
+    }
+  });
+}
+
+app.on('open-file', (event, filePath) => {
+  event.preventDefault();
+  if (mainWindow) {
+    sendFileToRenderer(filePath);
+  } else {
+    pendingOpenFile = filePath;
+  }
+});
 
 function getLiveRendererDir() {
   return path.join(app.getPath('userData'), 'sombr-live');
@@ -103,6 +151,19 @@ ipcMain.handle('project:open', async () => {
   if (canceled || !filePaths.length) return { ok: false };
   const content = fs.readFileSync(filePaths[0], 'utf-8');
   return { ok: true, filePath: filePaths[0], content };
+});
+
+// Return .sombr file passed via OS double-click / command line on startup
+ipcMain.handle('project:getInitialFile', async () => {
+  if (!pendingOpenFile || !fs.existsSync(pendingOpenFile)) return { ok: false };
+  const filePath = pendingOpenFile;
+  pendingOpenFile = null;
+  try {
+    const content = fs.readFileSync(filePath, 'utf-8');
+    return { ok: true, filePath, content };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
 });
 
 // Export Technical PDF Report
