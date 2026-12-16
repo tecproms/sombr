@@ -950,6 +950,18 @@ if ($('btnReoptimize')) {
   });
 }
 
+if ($('btnSaveSheetImg')) {
+  $('btnSaveSheetImg').addEventListener('click', () => {
+    const canvas = $('maxcutCanvas');
+    if (!canvas) return;
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = getSuggestedFileName('png', 'SomBR_Mapa_Chapa');
+    a.click();
+    showToast('Imagem da chapa salva (PNG)!');
+  });
+}
+
 function updateMaxCutUI() {
   const sheetW = parseFloat($('mcSheetW').value) || 275;
   const sheetH = parseFloat($('mcSheetH').value) || 185;
