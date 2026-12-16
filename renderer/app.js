@@ -1,0 +1,1052 @@
+// ============================================================================
+// ELISA Pro — Controlador da Interface Desktop
+// ============================================================================
+
+const $ = id => document.getElementById(id);
+const fmt = (n, d = 1) => Number(n).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+const uiState = {
+  boxType: 'ported',
+  portType: 'slot',
+  chartMode: 'resp',
+  freeDim: 'D', // 'D' | 'W' | 'H' (the unlocked auto-calculated dimension)
+  lastCalc: null
+};
+
+const cad2d = new Cad2DViewer($('cad2dCanvas'));
+const maxcut = new MaxCutOptimizer($('maxcutCanvas'));
+
+function readConfig() {
+  return {
+    presetKey: $('presetSelect') ? $('presetSelect').value : 'custom',
+    boxType: uiState.boxType,
+    portType: uiState.portType,
+    freeDim: uiState.freeDim,
+    qty: parseInt($('inQty').value) || 1,
+    power: parseFloat($('inPower').value) || 1000,
+    vb: parseFloat($('inVb').value) || 75,
+    vbRear: parseFloat($('inVbRear').value) || 30,
+    fb: parseFloat($('inFb').value) || 42,
+    ql: parseFloat($('inQL').value) || 7,
+    bracing: parseFloat($('inBracing').value) || 0,
+    diam: parseFloat($('tsDiam').value) || 15,
+    fs: parseFloat($('tsFs').value) || 38,
+    vas: parseFloat($('tsVas').value) || 95,
+    qts: parseFloat($('tsQts').value) || 0.52,
+    qes: parseFloat($('tsQes').value) || 0.56,
+    qms: parseFloat($('tsQms').value) || 7.5,
+    xmax: parseFloat($('tsXmax').value) || 12,
+    sd: parseFloat($('tsSd').value) || 855,
+    re: parseFloat($('tsRe').value) || 3.4,
+    sens: parseFloat($('tsSens').value) || 91.5,
+    disp: parseFloat($('tsDisp').value) || 4.5,
+    triQty: parseInt($('triQty').value) || 4,
+    triA: parseFloat($('triA').value) || 7,
+    triB: parseFloat($('triB').value) || 7,
+    slotQty: parseInt($('slotQty').value) || 1,
+    slotW: parseFloat($('slotW').value) || 5,
+    slotH: parseFloat($('slotH').value) || 35,
+    roundQty: parseInt($('roundQty').value) || 1,
+    roundDiamIn: parseFloat($('roundDiamIn').value) || 4,
+    useXover: $('chkXover').checked,
+    useCabin: $('chkCabin').checked,
+    hpfFreq: parseFloat($('inHpfFreq').value) || 30,
+    hpfOrder: parseInt($('inHpfOrder').value) || 0,
+    lpfFreq: parseFloat($('inLpfFreq').value) || 120,
+    lpfOrder: parseInt($('inLpfOrder').value) || 0,
+    cabinFreq: 60,
+    cabinMax: 12,
+    boxShape: $('boxShape').value,
+    woodCm: (parseFloat($('woodThick').value) || 15) / 10,
+    boxW: parseFloat($('boxW').value) || 48,
+    boxH: parseFloat($('boxH').value) || 38,
+    boxD: parseFloat($('boxD').value) || 38,
+    boxDTop: 26,
+    roundHalf: $('chkRoundHalf') ? $('chkRoundHalf').checked : true,
+    cutPlan: {
+      sheetPreset: $('mcSheetPreset')?.value || '',
+      sheetW: parseFloat($('mcSheetW')?.value) || 275,
+      sheetH: parseFloat($('mcSheetH')?.value) || 185,
+      kerf: parseFloat($('mcKerf')?.value) || 4,
+      price: parseFloat($('mcPrice')?.value) || 260,
+      profitPct: parseFloat($('mcProfitPct')?.value) || 30,
+      billMode: $('mcBillMode')?.value || 'm2',
+      pieces: mcPieces,
+      hardware: mcHardware
+    }
+  };
+}
+
+function recalc() {
+  const cfg = readConfig();
+  const c = computeAcousticProject(cfg);
+  uiState.lastCalc = c;
+
+  // Update KPIs
+  const typeNames = { ported: 'Dutada', sealed: 'Selada', bandpass4: 'Band-Pass 4ª', euclides: 'Euclides' };
+  $('kpiVb').textContent = `${fmt(cfg.vb, 1)} L`;
+  $('kpiVbSub').textContent = `${cfg.qty}× · ${typeNames[cfg.boxType]}`;
+  $('kpiVbruto').textContent = `${fmt(c.vBruto, 1)} L`;
+  $('kpiVbrutoSub').textContent = `Fal: ${fmt(c.dispTotal, 1)}L · Duto: ${fmt(c.portVolL, 1)}L`;
+  $('kpiFbF3').textContent = cfg.boxType === 'sealed' ? `F3: ${fmt(c.f3, 1)} Hz` : `${fmt(cfg.fb, 0)} / ${fmt(c.f3, 1)} Hz`;
+  $('kpiPeak').textContent = `Pico: ${c.maxDb >= 0 ? '+' : ''}${fmt(c.maxDb, 1)} dB @ ${fmt(c.maxDbFreq, 0)}Hz`;
+  $('kpiEbp').textContent = fmt(c.ebp, 1);
+  $('kpiEbpRec').textContent = c.ebp < 50 ? 'Ideal: Selada' : (c.ebp <= 90 ? 'Dutada / Selada' : 'Ideal: Dutada');
+
+  $('tsVd').value = fmt(c.vdTotalL, 3);
+  $('driverBadge').textContent = `${cfg.diam}" · ${fmt(c.splTotal, 1)} dB`;
+
+  if (cfg.boxType === 'sealed') {
+    $('kpiPortLen').textContent = '—';
+    $('kpiPortVol').textContent = 'Sem duto';
+    $('kpiAirVel').textContent = '—';
+    $('kpiAirStatus').innerHTML = '<span class="badge badge-ok">SELADA</span>';
+  } else {
+    $('kpiPortLen').textContent = `${fmt(c.portLengthCm, 1)} cm`;
+    $('kpiPortVol').textContent = `Eq: ${fmt(c.portEqIn, 1)}" · ${fmt(c.portVolL, 1)} L`;
+    $('kpiAirVel').textContent = `${fmt(c.airVelMs, 1)} m/s`;
+    if (c.airVelMs < 17) $('kpiAirStatus').innerHTML = '<span class="badge badge-ok">SEGURO</span>';
+    else if (c.airVelMs < 25) $('kpiAirStatus').innerHTML = '<span class="badge badge-warn">ATENÇÃO</span>';
+    else $('kpiAirStatus').innerHTML = '<span class="badge badge-err">RISCO SOPRO</span>';
+  }
+
+  // Sync sliders
+  $('sliderVb').value = Math.min(250, Math.max(10, cfg.vb));
+  $('lblSliderVb').textContent = `${fmt(cfg.vb, 1)} L`;
+  $('sliderFb').value = Math.min(85, Math.max(22, cfg.fb));
+  $('lblSliderFb').textContent = `${fmt(cfg.fb, 1)} Hz`;
+
+  // Cut List
+  const sheetPct = (c.totalAreaM2 / (2.75 * 1.85)) * 100;
+  $('cutSummary').textContent = `Prof. Auto: ${fmt(c.dBotExt, 1)} cm · Área MDF: ${fmt(c.totalAreaM2, 2)} m² (${fmt(sheetPct, 0)}% chapa)`;
+  $('cutListBody').innerHTML = c.cutList.map(p => `
+    <tr>
+      <td style="font-family:sans-serif;font-weight:600;">${p.name} ${p.extra ? `<span style="color:var(--muted);font-weight:400;">(${p.extra})</span>` : ''}</td>
+      <td class="text-center">${p.qty}</td>
+      <td class="text-right">${fmt(p.w, 1)}</td>
+      <td class="text-right">${fmt(p.h, 1)}</td>
+      <td class="text-right" style="color:var(--cyan);">${Math.round(p.w * 10)} × ${Math.round(p.h * 10)} mm</td>
+    </tr>
+  `).join('');
+
+  // Sync the auto-calculated (unlocked) dimension input & slot port internal height
+  if (uiState.freeDim === 'D') $('boxD').value = c.dBotExt.toFixed(1);
+  if (uiState.freeDim === 'W') $('boxW').value = c.cfg.boxW.toFixed(1);
+  if (uiState.freeDim === 'H') $('boxH').value = c.cfg.boxH.toFixed(1);
+  $('slotH').value = c.hInt.toFixed(1);
+
+  drawChart();
+  cad2d.setData(c);
+
+  const mc = maxcut.optimize(c.cutList, {
+    sheetW: parseFloat($('mcSheetW').value) || 275,
+    sheetH: parseFloat($('mcSheetH').value) || 185,
+    kerfMm: parseFloat($('mcKerf').value) || 4,
+    sheetPrice: parseFloat($('mcPrice').value) || 260,
+    allowRotate: true
+  });
+  $('maxcutStats').textContent = `${mc.sheetCount} chapa${mc.sheetCount > 1 ? 's' : ''} · Aproveit: ${fmt(mc.efficiencyPct, 1)}% · Sobra: ${fmt(mc.wastePct, 1)}% · Custo: R$ ${fmt(mc.totalCost, 2)}`;
+}
+
+function drawChart(hoverIdx = -1) {
+  const canvas = $('acousticCanvas');
+  const c = uiState.lastCalc;
+  if (!canvas || !c) return;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0) return;
+
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width, H = rect.height;
+  const pad = { l: 46, r: 16, t: 18, b: 30 };
+  const plotW = W - pad.l - pad.r;
+  const plotH = H - pad.t - pad.b;
+
+  ctx.fillStyle = '#050910';
+  ctx.fillRect(0, 0, W, H);
+
+  const { freqs, respDb, excurMm, cfg } = c;
+  const fMin = 15, fMax = 300;
+  const xOf = f => pad.l + (Math.log10(f / fMin) / Math.log10(fMax / fMin)) * plotW;
+
+  const isResp = uiState.chartMode === 'resp';
+  const yMin = isResp ? -18 : 0;
+  const yMax = isResp ? 12 : Math.max(cfg.xmax * 1.6, 15);
+  const yOf = v => pad.t + plotH - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * plotH;
+
+  // Grid X
+  ctx.font = '11px monospace';
+  ctx.textAlign = 'center';
+  [20, 30, 40, 50, 60, 80, 100, 150, 200, 300].forEach(f => {
+    const x = xOf(f);
+    ctx.strokeStyle = '#132035';
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + plotH); ctx.stroke();
+    ctx.fillStyle = '#6c84a3';
+    ctx.fillText(`${f}`, x, H - 9);
+  });
+
+  // Grid Y
+  ctx.textAlign = 'right';
+  const ySteps = isResp ? [-18, -12, -6, -3, 0, 3, 6, 12] : [0, Math.round(yMax * 0.25), Math.round(yMax * 0.5), Math.round(yMax * 0.75), Math.round(yMax)];
+  ySteps.forEach(v => {
+    const y = yOf(v);
+    ctx.strokeStyle = (isResp && v === 0) ? '#324a6d' : '#132035';
+    ctx.setLineDash(isResp && v === -3 ? [4, 4] : []);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + plotW, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#6c84a3';
+    ctx.fillText(isResp ? `${v > 0 ? '+' : ''}${v}` : `${v}mm`, pad.l - 6, y + 4);
+  });
+
+  // Xmax limit
+  if (!isResp) {
+    const yLim = yOf(cfg.xmax);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(pad.l, yLim); ctx.lineTo(pad.l + plotW, yLim); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#ef4444';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Xmax (${cfg.xmax} mm)`, pad.l + 6, yLim - 5);
+  }
+
+  // Fb line
+  if (cfg.boxType !== 'sealed') {
+    const xFb = xOf(cfg.fb);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(xFb, pad.t); ctx.lineTo(xFb, pad.t + plotH); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#f59e0b';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Fb ${fmt(cfg.fb, 0)}Hz`, xFb + 4, pad.t + 13);
+  }
+
+  // Curve with glow
+  const data = isResp ? respDb : excurMm;
+  ctx.save();
+  ctx.strokeStyle = isResp ? '#00e5ff' : '#10b981';
+  ctx.lineWidth = 2.5;
+  ctx.shadowColor = isResp ? '#00e5ff88' : '#10b98188';
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  for (let i = 0; i < freqs.length; i++) {
+    const x = xOf(freqs[i]);
+    const y = yOf(data[i]);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  if (hoverIdx >= 0 && hoverIdx < freqs.length) {
+    const hx = xOf(freqs[hoverIdx]);
+    const hy = yOf(data[hoverIdx]);
+    ctx.strokeStyle = '#ffffff66';
+    ctx.setLineDash([2, 2]);
+    ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + plotH); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = isResp ? '#00e5ff' : '#10b981';
+    ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// ---- EVENTS ----
+function loadPreset(key) {
+  const p = PRESETS[key];
+  if (!p) return;
+  $('tsDiam').value = p.diam;
+  $('tsFs').value = p.fs;
+  $('tsVas').value = p.vas;
+  $('tsQts').value = p.qts;
+  $('tsQes').value = p.qes;
+  $('tsQms').value = p.qms;
+  $('tsXmax').value = p.xmax;
+  $('tsSd').value = p.sd;
+  $('tsRe').value = p.re;
+  $('tsSens').value = p.sens;
+  $('tsDisp').value = p.disp;
+  $('inPower').value = p.power;
+  $('inVb').value = p.vb;
+  $('inFb').value = p.fb;
+  recalc();
+}
+
+// Segmented controls
+$('segBoxType').querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    uiState.boxType = btn.dataset.val;
+    $('segBoxType').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+    const isSealed = uiState.boxType === 'sealed';
+    const isBp = uiState.boxType === 'bandpass4';
+    $('wrapFb').classList.toggle('hidden', isSealed);
+    $('wrapVbRear').classList.toggle('hidden', !isBp);
+    $('cardPort').classList.toggle('hidden', isSealed);
+    $('lblVbMain').textContent = isBp ? 'Câmara Dutada (L)' : 'Vol. Líquido Vb (L)';
+    recalc();
+  });
+});
+
+$('segPortType').querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    uiState.portType = btn.dataset.val;
+    $('segPortType').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+    ['triangle', 'slot', 'round'].forEach(t => $(`port-${t}`).classList.toggle('hidden', t !== uiState.portType));
+    recalc();
+  });
+});
+
+$('segChartMode').querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    uiState.chartMode = btn.dataset.val;
+    $('segChartMode').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+    drawChart();
+  });
+});
+
+$('presetSelect').addEventListener('change', e => {
+  if (e.target.value !== 'custom') loadPreset(e.target.value);
+});
+
+$('btnAutoAlign').addEventListener('click', () => {
+  const cfg = readConfig();
+  const vasTot = cfg.vas * cfg.qty;
+  if (cfg.boxType === 'sealed') {
+    const qtcTarget = Math.max(0.707, cfg.qts + 0.05);
+    const alphaOpt = (qtcTarget / cfg.qts) ** 2 - 1;
+    $('inVb').value = Math.max(5, vasTot / Math.max(0.2, alphaOpt)).toFixed(1);
+  } else {
+    const vbOpt = Math.max(10, Math.min(500, 20 * Math.pow(cfg.qts, 3.3) * vasTot));
+    const fbOpt = Math.max(24, Math.min(80, Math.pow(vasTot / vbOpt, 0.31) * cfg.fs));
+    $('inVb').value = vbOpt.toFixed(1);
+    $('inFb').value = fbOpt.toFixed(1);
+  }
+  recalc();
+});
+
+$('sliderVb').addEventListener('input', e => { $('inVb').value = e.target.value; recalc(); });
+$('sliderFb').addEventListener('input', e => { $('inFb').value = e.target.value; recalc(); });
+
+document.querySelectorAll('#mod-acustica input:not([type="range"]), #mod-acustica select:not(#presetSelect)').forEach(el => {
+  el.addEventListener('input', recalc);
+  el.addEventListener('change', recalc);
+});
+
+// CAD 2D View Switcher
+$('segCadView').querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $('segCadView').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+    cad2d.setViewMode(btn.dataset.val);
+  });
+});
+
+// Dimension Lock (Cadeadinho) Logic: 2 locked, 1 free (Auto)
+function setFreeDim(dim) {
+  uiState.freeDim = dim;
+  const map = { H: ['btnLockH', 'boxH'], W: ['btnLockW', 'boxW'], D: ['btnLockD', 'boxD'] };
+  Object.entries(map).forEach(([k, [btnId, inpId]]) => {
+    const isFree = k === dim;
+    const btn = $(btnId);
+    const inp = $(inpId);
+    btn.textContent = isFree ? '🔓 Auto' : '🔒 Trava';
+    btn.style.borderColor = isFree ? 'var(--cyan)' : 'var(--border)';
+    btn.style.color = isFree ? 'var(--cyan)' : 'var(--text)';
+    inp.readOnly = isFree;
+    inp.style.opacity = isFree ? '0.75' : '1';
+  });
+  recalc();
+}
+$('btnLockH').addEventListener('click', () => setFreeDim('H'));
+$('btnLockW').addEventListener('click', () => setFreeDim('W'));
+$('btnLockD').addEventListener('click', () => setFreeDim('D'));
+
+// Chart Hover
+$('acousticCanvas').addEventListener('mousemove', e => {
+  if (!uiState.lastCalc) return;
+  const rect = $('acousticCanvas').getBoundingClientRect();
+  const ratio = (e.clientX - rect.left - 46) / (rect.width - 62);
+  if (ratio < 0 || ratio > 1) {
+    $('chartTooltip').classList.add('hidden');
+    drawChart(-1);
+    return;
+  }
+  const idx = Math.round(ratio * (uiState.lastCalc.freqs.length - 1));
+  const f = uiState.lastCalc.freqs[idx];
+  const val = uiState.chartMode === 'resp' ? uiState.lastCalc.respDb[idx] : uiState.lastCalc.excurMm[idx];
+  $('chartTooltip').textContent = uiState.chartMode === 'resp'
+    ? `${fmt(f, 1)} Hz  |  ${val >= 0 ? '+' : ''}${fmt(val, 2)} dB`
+    : `${fmt(f, 1)} Hz  |  ${fmt(val, 2)} mm`;
+  $('chartTooltip').classList.remove('hidden');
+  drawChart(idx);
+});
+$('acousticCanvas').addEventListener('mouseleave', () => {
+  $('chartTooltip').classList.add('hidden');
+  drawChart(-1);
+});
+
+function getSuggestedFileName(ext, prefix = 'SomBR') {
+  const sel = $('presetSelect');
+  const rawName = (sel.options[sel.selectedIndex]?.text || 'Projeto')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 32);
+  const c = uiState.lastCalc;
+  const vb = c ? `${Math.round(c.cfg.vb)}L` : '';
+  const fb = (c && c.cfg.boxType !== 'sealed') ? `_${Math.round(c.cfg.fb)}Hz` : '';
+  return `${prefix}_${rawName}_${vb}${fb}.${ext}`;
+}
+
+function updatePrintHeader() {
+  const sel = $('presetSelect');
+  const spk = sel.options[sel.selectedIndex]?.text || 'Personalizado';
+  const c = uiState.lastCalc;
+  if ($('printMeta') && c) {
+    $('printMeta').textContent = `${spk} · ${c.cfg.qty}× · Vb ${fmt(c.cfg.vb, 1)}L / Bruto ${fmt(c.vBruto, 1)}L · Fb ${fmt(c.cfg.fb, 0)}Hz · ${fmt(c.cfg.boxW, 1)}×${fmt(c.cfg.boxH, 1)}×${fmt(c.dBotExt, 1)} cm (MDF ${Math.round(c.cfg.woodCm * 10)}mm)`;
+  }
+  if ($('printDate')) {
+    $('printDate').textContent = new Date().toLocaleDateString('pt-BR');
+  }
+}
+
+function showToast(msg) {
+  let t = $('sombrToast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'sombrToast';
+    t.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:9999;background:#0d1a2d;color:#00e5ff;border:1px solid #00e5ff;padding:10px 16px;border-radius:8px;font-size:12px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,0.5);pointer-events:none;transition:opacity 0.25s;';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { t.style.opacity = '0'; }, 3500);
+}
+
+// Desktop IPC (Save / Open / Export PDF)
+$('btnSave').addEventListener('click', async () => {
+  const payload = JSON.stringify(readConfig(), null, 2);
+  const fileName = getSuggestedFileName('sombr', 'SomBR');
+  if (window.elisaDesktop) {
+    const res = await window.elisaDesktop.saveProject(payload, fileName);
+    if (res.ok) showToast(`Projeto salvo: ${fileName}`);
+  } else {
+    const blob = new Blob([payload], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName;
+    a.click();
+  }
+});
+
+$('btnOpen').addEventListener('click', async () => {
+  if (window.elisaDesktop) {
+    const res = await window.elisaDesktop.openProject();
+    if (res.ok) {
+      applyConfig(JSON.parse(res.content));
+      showToast('Projeto .sombr carregado!');
+    }
+  } else {
+    showToast('Abrir arquivo nativo disponível no SomBR.exe');
+  }
+});
+
+function renderPrintCutSheet() {
+  const res = maxcut.result;
+  if (!res || !res.sheets.length) return;
+  const selMat = $('mcSheetPreset')?.selectedOptions[0]?.text || 'MDF';
+  $('pcsMatName').textContent = selMat.split('(')[0].trim();
+  $('pcsSheetSize').textContent = `Tamanho da Chapa: ${res.sheetW} cm × ${res.sheetH} cm`;
+  $('pcsQtySheets').textContent = `x${res.sheetCount}`;
+  $('pcsFooterDate').textContent = new Date().toLocaleDateString('pt-BR');
+
+  const totalPieces = mcPieces.reduce((s, p) => s + p.qty, 0);
+  $('pcsHeaderMeta').innerHTML = `
+    <div><strong>Material:</strong> ${selMat.split('(')[0].trim()}</div>
+    <div><strong>Total de Chapas:</strong> ${res.sheetCount}</div>
+    <div><strong>Peças do Trabalho:</strong> ${totalPieces}</div>
+    <div><strong>Aproveitamento:</strong> ${fmt(res.efficiencyPct, 1)}% (Sobra: ${fmt(res.wastePct, 1)}%)</div>
+    <div><strong>Área Utilizada:</strong> ${fmt(res.usedM2, 2)} m²</div>
+    <div><strong>Data:</strong> ${new Date().toLocaleDateString('pt-BR')}</div>
+  `;
+
+  $('pcsListBody').innerHTML = mcPieces.map((p, i) => `
+    <tr style="border-bottom:1px solid #cbd5e1;">
+      <td style="padding:4px;text-align:center;color:#000;">${i + 1}</td>
+      <td style="padding:4px;text-align:right;color:#000;">${fmt(p.h, 1)} cm</td>
+      <td style="padding:4px;text-align:right;color:#000;">${fmt(p.w, 1)} cm</td>
+      <td style="padding:4px;text-align:center;color:#000;">${p.qty}</td>
+    </tr>
+  `).join('');
+
+  // Draw crisp white-background black-line sheet diagram
+  const canvas = $('pcsCanvas');
+  const W = 720, H = 500;
+  canvas.width = W * 2;
+  canvas.height = H * 2;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(2, 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  const sheet = res.sheets[0];
+  const padL = 36, padT = 26, padR = 16, padB = 16;
+  const scale = Math.min((W - padL - padR) / res.sheetW, (H - padT - padB) / res.sheetH);
+  const sw = res.sheetW * scale;
+  const sh = res.sheetH * scale;
+  const ox = padL, oy = padT;
+
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(ox, oy, sw, sh);
+
+  // Dashed center line: Meio
+  const midX = ox + sw / 2;
+  ctx.save();
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(midX, oy);
+  ctx.lineTo(midX, oy + sh);
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = '#475569';
+  ctx.font = 'bold 10px "Segoe UI", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(`Meio (${(res.sheetW / 2).toFixed(1)} cm)`, midX + 5, oy + 14);
+
+  // Dashed line at end of placed pieces: Retalho mínimo
+  if (sheet.placed.length > 0) {
+    const usedMaxX = Math.max(...sheet.placed.map(p => p.x + p.w));
+    const usedMaxY = Math.max(...sheet.placed.map(p => p.y + p.h));
+    const endX = ox + usedMaxX * scale;
+    ctx.save();
+    ctx.strokeStyle = '#059669';
+    ctx.lineWidth = 1.3;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(endX, oy);
+    ctx.lineTo(endX, oy + sh);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#059669';
+    ctx.font = 'bold 10px "Segoe UI", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Retalho mín: ${usedMaxX.toFixed(1)} × ${usedMaxY.toFixed(1)} cm`, endX + 5, oy + sh - 8);
+  }
+
+  // Outer sheet dimensions
+  ctx.fillStyle = '#000000';
+  ctx.font = 'bold 12px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`${res.sheetW} cm`, ox + sw / 2, oy - 8);
+  ctx.save();
+  ctx.translate(ox - 12, oy + sh / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText(`${res.sheetH} cm`, 0, 0);
+  ctx.restore();
+
+  // Pieces in clean black outlines
+  sheet.placed.forEach((p, idx) => {
+    const px = ox + p.x * scale;
+    const py = oy + p.y * scale;
+    const pw = p.w * scale;
+    const ph = p.h * scale;
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(px, py, pw, ph);
+
+    ctx.fillStyle = '#000000';
+    if (pw > 30 && ph > 18) {
+      ctx.font = '10px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${p.w.toFixed(1)} cm`, px + pw / 2, py + 12);
+    }
+    if (ph > 34 && pw > 24) {
+      ctx.save();
+      ctx.translate(px + 11, py + ph / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.font = '10px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${p.h.toFixed(1)} cm`, 0, 0);
+      ctx.restore();
+    }
+    if (pw > 28 && ph > 24) {
+      ctx.font = 'bold 10px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${idx + 1}. ${p.name.slice(0, 12)}`, px + pw / 2 + 4, py + ph / 2 + 4);
+    }
+  });
+}
+
+$('btnPdf').addEventListener('click', async () => {
+  const isCutPlan = !$('mod-maxcut').classList.contains('hidden');
+  if (isCutPlan) {
+    renderPrintCutSheet();
+    document.body.classList.add('printing-cutsheet');
+  } else {
+    document.body.classList.remove('printing-cutsheet');
+    updatePrintHeader();
+  }
+  const fileName = getSuggestedFileName('pdf', isCutPlan ? 'SomBR_Plano_Corte' : 'SomBR_Ficha');
+  if (window.elisaDesktop) {
+    const res = await window.elisaDesktop.exportPdf(fileName);
+    document.body.classList.remove('printing-cutsheet');
+    if (res.ok) showToast(`PDF exportado: ${fileName}`);
+  } else {
+    window.print();
+    document.body.classList.remove('printing-cutsheet');
+  }
+});
+
+if ($('btnUpdate')) {
+  $('btnUpdate').addEventListener('click', async () => {
+    if (!window.elisaDesktop || !window.elisaDesktop.updateApp) {
+      return showToast('Atualização automática disponível no SomBR.exe');
+    }
+    showToast('Buscando atualização em tecproms/sombr...');
+    const res = await window.elisaDesktop.updateApp();
+    if (res.ok) showToast('SomBR atualizado com sucesso!');
+    else showToast(`Erro ao atualizar: ${res.error}`);
+  });
+}
+
+function applyConfig(cfg) {
+  if (cfg.presetKey && $('presetSelect')) $('presetSelect').value = cfg.presetKey;
+  if (cfg.boxType) {
+    const bBtn = $('segBoxType').querySelector(`[data-val="${cfg.boxType}"]`);
+    if (bBtn) bBtn.click();
+  }
+  if (cfg.portType) {
+    const pBtn = $('segPortType').querySelector(`[data-val="${cfg.portType}"]`);
+    if (pBtn) pBtn.click();
+  }
+  $('inQty').value = cfg.qty ?? 1;
+  $('inPower').value = cfg.power ?? 350;
+  $('inVb').value = cfg.vb ?? 45;
+  if (cfg.vbRear != null) $('inVbRear').value = cfg.vbRear;
+  $('inFb').value = cfg.fb ?? 38;
+  if (cfg.ql != null) $('inQL').value = cfg.ql;
+  if (cfg.bracing != null) $('inBracing').value = cfg.bracing;
+  $('tsDiam').value = cfg.diam ?? 12;
+  $('tsFs').value = cfg.fs ?? 28.9;
+  $('tsVas').value = cfg.vas ?? 71.98;
+  $('tsQts').value = cfg.qts ?? 0.53;
+  $('tsQes').value = cfg.qes ?? 0.569;
+  $('tsQms').value = cfg.qms ?? 7.656;
+  $('tsXmax').value = cfg.xmax ?? 10;
+  $('tsSd').value = cfg.sd ?? 527;
+  $('tsRe').value = cfg.re ?? 3.9;
+  $('tsSens').value = cfg.sens ?? 87.1;
+  $('tsDisp').value = cfg.disp ?? 3.0;
+  // Port settings
+  if (cfg.triQty != null) $('triQty').value = cfg.triQty;
+  if (cfg.triA != null) $('triA').value = cfg.triA;
+  if (cfg.triB != null) $('triB').value = cfg.triB;
+  if (cfg.slotQty != null) $('slotQty').value = cfg.slotQty;
+  if (cfg.slotW != null) $('slotW').value = cfg.slotW;
+  if (cfg.roundQty != null) $('roundQty').value = cfg.roundQty;
+  if (cfg.roundDiamIn != null) $('roundDiamIn').value = cfg.roundDiamIn;
+  // Crossover & Cabin
+  if (cfg.useXover != null) $('chkXover').checked = cfg.useXover;
+  if (cfg.useCabin != null) $('chkCabin').checked = cfg.useCabin;
+  if (cfg.hpfFreq != null) $('inHpfFreq').value = cfg.hpfFreq;
+  if (cfg.hpfOrder != null) $('inHpfOrder').value = cfg.hpfOrder;
+  if (cfg.lpfFreq != null) $('inLpfFreq').value = cfg.lpfFreq;
+  if (cfg.lpfOrder != null) $('inLpfOrder').value = cfg.lpfOrder;
+  // Box dimensions, MDF, shape, rounding & lock state
+  if (cfg.boxShape) $('boxShape').value = cfg.boxShape;
+  if (cfg.woodCm != null) $('woodThick').value = Math.round(cfg.woodCm * 10);
+  if (cfg.boxW != null) $('boxW').value = Number(cfg.boxW).toFixed(1);
+  if (cfg.boxH != null) $('boxH').value = Number(cfg.boxH).toFixed(1);
+  if (cfg.boxD != null) $('boxD').value = Number(cfg.boxD).toFixed(1);
+  if (cfg.roundHalf != null && $('chkRoundHalf')) $('chkRoundHalf').checked = cfg.roundHalf;
+  if (cfg.freeDim) setFreeDim(cfg.freeDim);
+  else recalc();
+
+  // Restore saved Cut Plan & Hardware (all-in-one .sombr file)
+  if (cfg.cutPlan) {
+    const cp = cfg.cutPlan;
+    if (cp.sheetPreset && $('mcSheetPreset')) $('mcSheetPreset').value = cp.sheetPreset;
+    if (cp.sheetW != null) $('mcSheetW').value = cp.sheetW;
+    if (cp.sheetH != null) $('mcSheetH').value = cp.sheetH;
+    if (cp.kerf != null) $('mcKerf').value = cp.kerf;
+    if (cp.price != null) $('mcPrice').value = cp.price;
+    if (cp.profitPct != null && $('mcProfitPct')) $('mcProfitPct').value = cp.profitPct;
+    if (cp.billMode && $('mcBillMode')) $('mcBillMode').value = cp.billMode;
+    mcPieces = Array.isArray(cp.pieces) ? cp.pieces : [];
+    mcHardware = Array.isArray(cp.hardware) ? cp.hardware : [];
+    updateMaxCutUI();
+  } else {
+    importFromBox();
+  }
+}
+
+window.addEventListener('resize', () => { drawChart(); cad2d.render(); maxcut.render(); });
+
+// Fullscreen toggle for Chart & CAD 2D
+function toggleFullscreen(cardId) {
+  const el = $(cardId);
+  if (!el) return;
+  el.classList.toggle('card-fullscreen');
+  requestAnimationFrame(() => { drawChart(); cad2d.render(); maxcut.render(); });
+}
+document.querySelectorAll('.btn-fs').forEach(btn => {
+  btn.addEventListener('click', () => toggleFullscreen(btn.dataset.target));
+});
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.card-fullscreen').forEach(el => el.classList.remove('card-fullscreen'));
+    requestAnimationFrame(() => { drawChart(); cad2d.render(); maxcut.render(); });
+  }
+});
+
+// ============================================================================
+// GERENCIADOR DE MATERIAIS (PERSISTENTE) + PLANO DE CORTE INDEPENDENTE
+// ============================================================================
+const DEFAULT_MATERIALS = [
+  { id: 'mdf15', name: 'MDF 15mm Cru', thick: 15, w: 275, h: 185, cost: 260, sale: 420, billMode: 'm2' },
+  { id: 'mdf18', name: 'MDF 18mm Cru', thick: 18, w: 275, h: 185, cost: 310, sale: 490, billMode: 'm2' },
+  { id: 'mdf15br', name: 'MDF 15mm Branco TX', thick: 15, w: 275, h: 185, cost: 340, sale: 540, billMode: 'm2' },
+  { id: 'comp15', name: 'Compensado Naval 15mm', thick: 15, w: 220, h: 160, cost: 290, sale: 460, billMode: 'sheet' }
+];
+
+let materialsCatalog = (() => {
+  try {
+    const saved = localStorage.getItem('sombr_materials_v2');
+    return saved ? JSON.parse(saved) : [...DEFAULT_MATERIALS];
+  } catch { return [...DEFAULT_MATERIALS]; }
+})();
+
+function saveMaterials() {
+  try { localStorage.setItem('sombr_materials_v2', JSON.stringify(materialsCatalog)); } catch {}
+}
+
+let editingMaterialId = null;
+
+function renderMaterialsUI() {
+  const sel = $('mcSheetPreset');
+  const prevVal = sel ? sel.value : '';
+  if (sel) {
+    sel.innerHTML = materialsCatalog.map(m => {
+      const m2 = ((m.w * m.h) / 10000);
+      const saleM2 = m2 > 0 ? m.sale / m2 : 0;
+      return `<option value="${m.id}">${m.name} (${m.w}×${m.h} cm — Venda R$ ${fmt(saleM2, 2)}/m²)</option>`;
+    }).join('') + '<option value="custom">Personalizada</option>';
+    if (prevVal && materialsCatalog.some(m => m.id === prevVal)) sel.value = prevVal;
+  }
+
+  // Also populate #woodThick in Projeto Acústico with registered sheets
+  const wSel = $('woodThick');
+  if (wSel) {
+    const prevMatId = wSel.selectedOptions[0]?.dataset?.matId || '';
+    wSel.innerHTML = materialsCatalog.map(m =>
+      `<option value="${m.thick}" data-mat-id="${m.id}">${m.name} (${m.thick}mm)</option>`
+    ).join('');
+    if (prevMatId) {
+      const opt = Array.from(wSel.options).find(o => o.dataset.matId === prevMatId);
+      if (opt) opt.selected = true;
+    }
+  }
+
+  if ($('matCountLabel')) $('matCountLabel').textContent = `${materialsCatalog.length} materiais`;
+  if ($('matTableBody')) {
+    $('matTableBody').innerHTML = materialsCatalog.map((m, i) => {
+      const area = (m.w * m.h) / 10000;
+      const costM2 = area > 0 ? m.cost / area : 0;
+      const saleM2 = area > 0 ? m.sale / area : 0;
+      return `
+        <tr>
+          <td style="font-family:sans-serif;font-weight:600;">${m.name}</td>
+          <td class="text-center">${m.thick} mm</td>
+          <td class="text-center">${m.w} × ${m.h}</td>
+          <td class="text-right">R$ ${fmt(m.cost, 2)}</td>
+          <td class="text-right" style="color:var(--green);">R$ ${fmt(m.sale, 2)}</td>
+          <td class="text-right"><span style="color:var(--muted);">R$ ${fmt(costM2, 0)}</span> / <span style="color:var(--cyan);">R$ ${fmt(saleM2, 0)}</span></td>
+          <td class="text-center"><span class="badge ${m.billMode === 'm2' ? 'badge-ok' : 'badge-warn'}">${m.billMode === 'm2' ? 'Por m²' : 'Chapa Inteira'}</span></td>
+          <td class="text-center" style="white-space:nowrap;">
+            <button class="btn" style="padding:1px 6px;font-size:10px;margin-right:4px;" onclick="editMaterial(${i})" title="Editar chapa">✏️</button>
+            <button class="btn" style="padding:1px 6px;font-size:10px;" onclick="removeMaterial(${i})" title="Apagar chapa">✕</button>
+          </td>
+        </tr>`;
+    }).join('');
+  }
+}
+
+window.editMaterial = idx => {
+  const m = materialsCatalog[idx];
+  if (!m) return;
+  editingMaterialId = m.id;
+  $('matName').value = m.name;
+  $('matThick').value = m.thick;
+  $('matW').value = m.w;
+  $('matH').value = m.h;
+  $('matCost').value = m.cost;
+  $('matSale').value = m.sale;
+  $('matBillMode').value = m.billMode;
+  if ($('btnSaveMaterial')) $('btnSaveMaterial').textContent = '💾 Atualizar Chapa';
+  updateMatPreview();
+  $('matName').focus();
+};
+
+window.removeMaterial = idx => {
+  if (materialsCatalog.length <= 1) return;
+  materialsCatalog.splice(idx, 1);
+  saveMaterials();
+  renderMaterialsUI();
+  applySelectedMaterial();
+};
+
+function updateMatPreview() {
+  const w = parseFloat($('matW')?.value) || 275;
+  const h = parseFloat($('matH')?.value) || 185;
+  const cost = parseFloat($('matCost')?.value) || 0;
+  const sale = parseFloat($('matSale')?.value) || 0;
+  const area = (w * h) / 10000;
+  if ($('matPreviewCostM2')) $('matPreviewCostM2').textContent = `R$ ${fmt(area > 0 ? cost / area : 0, 2)} / m²`;
+  if ($('matPreviewSaleM2')) $('matPreviewSaleM2').textContent = `R$ ${fmt(area > 0 ? sale / area : 0, 2)} / m²`;
+}
+
+['matW', 'matH', 'matCost', 'matSale'].forEach(id => {
+  if ($(id)) $(id).addEventListener('input', updateMatPreview);
+});
+
+if ($('btnSaveMaterial')) {
+  $('btnSaveMaterial').addEventListener('click', () => {
+    const name = ($('matName').value || '').trim();
+    if (!name) { $('matName').focus(); return; }
+    const matData = {
+      id: editingMaterialId || ('mat_' + Date.now()),
+      name,
+      thick: parseFloat($('matThick').value) || 15,
+      w: parseFloat($('matW').value) || 275,
+      h: parseFloat($('matH').value) || 185,
+      cost: parseFloat($('matCost').value) || 0,
+      sale: parseFloat($('matSale').value) || 0,
+      billMode: $('matBillMode').value || 'm2'
+    };
+    if (editingMaterialId) {
+      const idx = materialsCatalog.findIndex(x => x.id === editingMaterialId);
+      if (idx >= 0) materialsCatalog[idx] = matData;
+      editingMaterialId = null;
+      $('btnSaveMaterial').textContent = '+ Salvar Chapa no Catálogo';
+    } else {
+      materialsCatalog.push(matData);
+    }
+    saveMaterials();
+    $('matName').value = '';
+    renderMaterialsUI();
+    if ($('mcSheetPreset')) {
+      $('mcSheetPreset').value = matData.id;
+      applySelectedMaterial();
+    }
+  });
+}
+
+function applySelectedMaterial() {
+  const id = $('mcSheetPreset')?.value;
+  const m = materialsCatalog.find(x => x.id === id);
+  if (m) {
+    $('mcSheetW').value = m.w;
+    $('mcSheetH').value = m.h;
+    $('mcPrice').value = m.cost;
+    if ($('mcProfitPct') && m.cost > 0) {
+      $('mcProfitPct').value = Math.max(0, Math.round(((m.sale - m.cost) / m.cost) * 100));
+    }
+    if ($('mcBillMode')) $('mcBillMode').value = m.billMode;
+    updateMaxCutUI();
+  }
+}
+
+let mcPieces = [];
+let mcHardware = [];
+
+function switchModule(mod) {
+  $('segMainModule').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.mod === mod));
+  $('mod-acustica').classList.toggle('hidden', mod !== 'acustica');
+  $('mod-maxcut').classList.toggle('hidden', mod !== 'maxcut');
+  if ($('mod-materiais')) $('mod-materiais').classList.toggle('hidden', mod !== 'materiais');
+  requestAnimationFrame(() => {
+    if (mod === 'acustica') { drawChart(); cad2d.render(); }
+    else if (mod === 'maxcut') { updateMaxCutUI(); }
+    else { renderMaterialsUI(); updateMatPreview(); }
+  });
+}
+
+$('segMainModule').querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', () => switchModule(btn.dataset.mod));
+});
+
+$('mcSheetPreset').addEventListener('change', applySelectedMaterial);
+
+['mcSheetW', 'mcSheetH', 'mcKerf', 'mcPrice', 'mcProfitPct', 'mcBillMode'].forEach(id => {
+  $(id).addEventListener('input', updateMaxCutUI);
+  $(id).addEventListener('change', updateMaxCutUI);
+});
+
+function importFromBox() {
+  if (!uiState.lastCalc) return;
+  mcPieces = uiState.lastCalc.cutList.map(p => ({
+    name: p.name,
+    qty: p.qty,
+    w: Number(p.w.toFixed(1)),
+    h: Number(p.h.toFixed(1))
+  }));
+  updateMaxCutUI();
+}
+
+$('btnSendToMaxCut').addEventListener('click', () => {
+  const matId = $('woodThick')?.selectedOptions[0]?.dataset?.matId;
+  if (matId && $('mcSheetPreset')) {
+    $('mcSheetPreset').value = matId;
+    applySelectedMaterial();
+  }
+  importFromBox();
+  switchModule('maxcut');
+});
+
+$('btnImportBox').addEventListener('click', importFromBox);
+
+$('btnClearPieces').addEventListener('click', () => {
+  mcPieces = [];
+  updateMaxCutUI();
+});
+
+$('btnAddPiece').addEventListener('click', () => {
+  const name = ($('newPieceName').value || '').trim() || `Peça ${mcPieces.length + 1}`;
+  const qty = Math.max(1, parseInt($('newPieceQty').value) || 1);
+  const w = Math.max(1, parseFloat($('newPieceW').value) || 40);
+  const h = Math.max(1, parseFloat($('newPieceH').value) || 30);
+  mcPieces.push({ name, qty, w, h });
+  $('newPieceName').value = '';
+  updateMaxCutUI();
+});
+
+$('btnAddHw').addEventListener('click', () => {
+  const name = ($('newHwName').value || '').trim() || `Ferragem ${mcHardware.length + 1}`;
+  const qty = Math.max(1, parseInt($('newHwQty').value) || 1);
+  const price = Math.max(0, parseFloat($('newHwPrice').value) || 0);
+  mcHardware.push({ name, qty, price });
+  $('newHwName').value = '';
+  updateMaxCutUI();
+});
+
+window.removeMcPiece = idx => { mcPieces.splice(idx, 1); updateMaxCutUI(); };
+window.removeMcHw = idx => { mcHardware.splice(idx, 1); updateMaxCutUI(); };
+
+function updateMaxCutUI() {
+  const sheetW = parseFloat($('mcSheetW').value) || 275;
+  const sheetH = parseFloat($('mcSheetH').value) || 185;
+  const sheetPrice = parseFloat($('mcPrice').value) || 260;
+  const sheetAreaM2 = (sheetW * sheetH) / 10000;
+  const pricePerM2 = sheetAreaM2 > 0 ? (sheetPrice / sheetAreaM2) : 0;
+
+  const mc = maxcut.optimize(mcPieces, {
+    sheetW, sheetH,
+    kerfMm: parseFloat($('mcKerf').value) || 4,
+    sheetPrice,
+    allowRotate: true
+  });
+
+  const matCostM2 = mc.usedM2 * pricePerM2;
+  const billMode = $('mcBillMode') ? $('mcBillMode').value : 'sheet';
+  const matCostActive = billMode === 'm2' ? matCostM2 : mc.totalCost;
+
+  const hwTotal = mcHardware.reduce((s, h) => s + h.qty * h.price, 0);
+  const profitPct = Math.max(0, parseFloat($('mcProfitPct')?.value) || 0);
+  const prodCost = matCostActive + hwTotal;
+  const profitVal = prodCost * (profitPct / 100);
+  const salePrice = prodCost + profitVal;
+
+  $('mcKpiSheets').textContent = `${mc.sheetCount} un`;
+  $('mcKpiEff').textContent = `Aproveit: ${fmt(mc.efficiencyPct, 1)}%`;
+  $('mcKpiWaste').textContent = `${fmt(mc.wastePct, 1)}%`;
+  $('mcKpiArea').textContent = `Área: ${fmt(mc.usedM2, 2)} m²`;
+  $('mcKpiSheetCost').textContent = `R$ ${fmt(matCostActive, 2)}`;
+  $('mcKpiHwCost').textContent = `R$ ${fmt(hwTotal, 2)}`;
+  $('mcKpiHwCount').textContent = `${mcHardware.length} itens`;
+  if ($('mcKpiM2Price')) $('mcKpiM2Price').textContent = `R$ ${fmt(pricePerM2, 2)}`;
+  $('mcKpiTotal').textContent = `R$ ${fmt(salePrice, 2)}`;
+  $('maxcutStats').textContent = `${mc.sheetCount} chapa${mc.sheetCount > 1 ? 's' : ''} · Aproveit: ${fmt(mc.efficiencyPct, 1)}% · Venda: R$ ${fmt(salePrice, 2)}`;
+
+  if ($('mcPricePerM2')) {
+    $('mcPricePerM2').textContent = `R$ ${fmt(pricePerM2, 2)} / m² (${fmt(sheetAreaM2, 2)} m²/chapa)`;
+    $('sumMatSheet').textContent = `Chapa inteira (${mc.sheetCount}×): R$ ${fmt(mc.totalCost, 2)}`;
+    $('sumMatM2').textContent = `Proporcional (${fmt(mc.usedM2, 2)} m²): R$ ${fmt(matCostM2, 2)}`;
+    $('sumMatSheet').style.display = billMode === 'sheet' ? 'block' : 'none';
+    $('sumMatM2').style.display = billMode === 'm2' ? 'block' : 'none';
+    $('sumProdCost').textContent = `R$ ${fmt(prodCost, 2)}`;
+    $('sumProdBreak').textContent = `Material: R$ ${fmt(matCostActive, 2)} · Ferragens: R$ ${fmt(hwTotal, 2)}`;
+    $('sumSalePrice').textContent = `R$ ${fmt(salePrice, 2)}`;
+    $('sumProfitVal').textContent = `Lucro líquido: +R$ ${fmt(profitVal, 2)} (${fmt(profitPct, 0)}%)`;
+  }
+
+  $('mcPiecesBody').innerHTML = mcPieces.length
+    ? mcPieces.map((p, i) => `
+      <tr>
+        <td style="font-family:sans-serif;font-weight:600;">${p.name}</td>
+        <td class="text-center">${p.qty}</td>
+        <td class="text-right">${fmt(p.w, 1)} × ${fmt(p.h, 1)}</td>
+        <td class="text-center"><button class="btn" style="padding:1px 6px;font-size:10px;" onclick="removeMcPiece(${i})">✕</button></td>
+      </tr>`).join('')
+    : '<tr><td colspan="4" class="text-center" style="color:var(--muted);">Adicione peças ou clique em "📥 Da Caixa"</td></tr>';
+
+  $('mcHwBody').innerHTML = mcHardware.length
+    ? mcHardware.map((h, i) => `
+      <tr>
+        <td style="font-family:sans-serif;font-weight:600;">${h.name}</td>
+        <td class="text-center">${h.qty}</td>
+        <td class="text-right">R$ ${fmt(h.qty * h.price, 2)}</td>
+        <td class="text-center"><button class="btn" style="padding:1px 6px;font-size:10px;" onclick="removeMcHw(${i})">✕</button></td>
+      </tr>`).join('')
+    : '<tr><td colspan="4" class="text-center" style="color:var(--muted);">Nenhuma ferragem adicionada</td></tr>';
+}
+
+function resetProject() {
+  uiState.lastCalc = null;
+  if ($('presetSelect')) $('presetSelect').value = '';
+  const clearIds = [
+    'inPower', 'inVb', 'inFb', 'tsDiam', 'tsFs', 'tsVas', 'tsQts', 'tsQes',
+    'tsQms', 'tsXmax', 'tsSd', 'tsRe', 'tsSens', 'tsDisp', 'tsVd',
+    'boxH', 'boxW', 'boxD', 'slotH'
+  ];
+  clearIds.forEach(id => { if ($(id)) $(id).value = ''; });
+  ['kpiVb', 'kpiVbruto', 'kpiFbF3', 'kpiEbp', 'kpiPortLen', 'kpiAirVel'].forEach(id => {
+    if ($(id)) $(id).textContent = '—';
+  });
+  $('kpiVbSub').textContent = 'Selecione um falante';
+  $('kpiVbrutoSub').textContent = 'ou abra um .sombr';
+  $('kpiPeak').textContent = '—';
+  $('kpiEbpRec').textContent = '—';
+  $('kpiPortVol').textContent = '—';
+  $('kpiAirStatus').innerHTML = '';
+  $('cutSummary').textContent = 'Nenhum projeto ativo';
+  $('cutListBody').innerHTML = '<tr><td colspan="5" class="text-center" style="color:var(--muted);padding:16px;">Selecione um alto-falante no topo ou clique em 📂 Abrir .sombr para começar</td></tr>';
+
+  // Clear canvases with clean prompt
+  const ac = $('acousticCanvas');
+  if (ac) {
+    const ctx = ac.getContext('2d');
+    ctx.clearRect(0, 0, ac.width, ac.height);
+  }
+  const c2 = $('cad2dCanvas');
+  if (c2) {
+    const ctx = c2.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c2.width, c2.height);
+  }
+}
+
+if ($('btnNew')) $('btnNew').addEventListener('click', resetProject);
+
+// Init blank so user starts clean without pre-filled measurements
+renderMaterialsUI();
+applySelectedMaterial();
+$('segPortType').querySelector('[data-val="slot"]').click();
+resetProject();
+updateMaxCutUI();

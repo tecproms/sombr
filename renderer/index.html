@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SomBR — Engenharia Acústica &amp; Plano de Corte</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- PRINT / PDF BRANDED HEADER (visible only in PDF export) -->
+  <div id="printHeader" class="print-only" style="display:none;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:2px solid #0284c7;margin-bottom:12px;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <img src="logo.png" alt="SomBR" style="width:48px;height:48px;object-fit:contain;" />
+      <div>
+        <div style="font-size:18px;font-weight:800;color:#0f172a;">SomBR — Ficha Técnica &amp; Plano de Corte</div>
+        <div id="printMeta" style="font-size:12px;color:#334155;">Projeto Acústico</div>
+      </div>
+    </div>
+    <div id="printDate" style="font-size:11px;color:#475569;font-family:monospace;"></div>
+  </div>
+
+  <!-- PRINT / PDF A4 CUT-SHEET (visible only when exporting PDF from Plano de Corte) -->
+  <div id="printCutSheet" style="display:none;background:#fff;color:#000;font-family:'Segoe UI',sans-serif;border:1.5px solid #000;">
+    <div style="display:grid;grid-template-columns:230px 1fr;min-height:980px;">
+      <!-- Left Column -->
+      <div style="border-right:1.5px solid #000;display:flex;flex-direction:column;justify-content:space-between;">
+        <div>
+          <div style="padding:10px;border-bottom:1px solid #000;text-align:center;">
+            <div id="pcsMatName" style="font-weight:800;font-size:13px;">MDF 15mm Cru</div>
+            <div id="pcsSheetSize" style="font-size:11px;margin-top:3px;">Chapa: 275 cm × 185 cm</div>
+          </div>
+          <div style="padding:6px 8px;font-weight:700;font-size:12px;text-align:center;border-bottom:1px solid #000;">Lista dos Cortes</div>
+          <table style="width:100%;border-collapse:collapse;font-size:11px;color:#000;">
+            <thead>
+              <tr style="border-bottom:1px solid #000;">
+                <th style="padding:4px;color:#000;text-align:center;">Nº</th>
+                <th style="padding:4px;color:#000;text-align:right;">Comp.</th>
+                <th style="padding:4px;color:#000;text-align:right;">Larg.</th>
+                <th style="padding:4px;color:#000;text-align:center;">Qtd</th>
+              </tr>
+            </thead>
+            <tbody id="pcsListBody"></tbody>
+          </table>
+        </div>
+        <div>
+          <div style="border-top:1px solid #000;padding:12px;text-align:center;">
+            <div style="font-size:11px;">Ocorrências</div>
+            <div id="pcsQtySheets" style="font-size:34px;font-weight:800;margin-top:4px;">x1</div>
+          </div>
+          <div style="border-top:1px solid #000;padding:10px;text-align:center;">
+            <img src="logo.png" alt="SomBR" style="width:52px;height:52px;object-fit:contain;" />
+            <div style="font-size:11px;font-weight:700;margin-top:2px;">SomBR</div>
+          </div>
+        </div>
+      </div>
+      <!-- Right Column -->
+      <div style="display:flex;flex-direction:column;">
+        <div style="padding:10px 14px;border-bottom:1.5px solid #000;">
+          <div style="font-size:18px;font-weight:800;text-align:center;margin-bottom:8px;">Distribuição de Corte — SomBR</div>
+          <div id="pcsHeaderMeta" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:11px;"></div>
+        </div>
+        <div style="flex:1;padding:14px;display:flex;align-items:flex-start;justify-content:center;">
+          <canvas id="pcsCanvas" style="width:100%;height:520px;background:#fff;border:none;"></canvas>
+        </div>
+      </div>
+    </div>
+    <div style="border-top:1.5px solid #000;padding:6px 12px;display:flex;justify-content:space-between;font-size:10px;">
+      <span>SomBR — Engenharia Acústica &amp; Plano de Corte</span>
+      <span id="pcsFooterDate"></span>
+    </div>
+  </div>
+
+  <!-- TOP COCKPIT BAR -->
+  <header class="topbar no-print">
+    <div class="brand">
+      <img src="logo.png" alt="SomBR" style="width:38px;height:38px;border-radius:8px;object-fit:contain;background:#0b1220;border:1px solid var(--border);" />
+      <div class="brand-title" style="font-size:18px;letter-spacing:0.6px;">SomBR</div>
+    </div>
+
+    <div class="seg" id="segMainModule" style="width:410px;">
+      <button data-mod="acustica" class="active">🔊 Projeto Acústico</button>
+      <button data-mod="maxcut">🪚 Plano de Corte</button>
+      <button data-mod="materiais">📦 Materiais</button>
+    </div>
+
+    <div class="toolbar">
+      <select id="presetSelect" style="width:245px;">
+        <option value="" selected>— Selecione um Alto-Falante —</option>
+        <option value="fb_450_12">FB Audio 450W 12" (FBSW 450)</option>
+        <option value="fb_450_8">FB Audio 450W 8" (FBSW 450)</option>
+        <option value="bomber_1000_15">Bomber 1000 15" (1000W RMS)</option>
+        <option value="mb_450_8">MB 450 8" (Médio-Grave 450W)</option>
+        <option value="triton_tr620_12">Triton TR 620 12" (620W RMS)</option>
+        <option value="tormento_sbw350">High Vox / Tormento SBW 350 12"</option>
+        <option value="jbl_tornado_15">JBL Tornado 15" 2200 (15SWT2200)</option>
+        <option value="jbl_tornado_18">JBL Tornado 18" 3000 (18SWT3000)</option>
+        <option value="eros_target_15">Eros Target Bass 3.0K 15"</option>
+        <option value="eros_sds_18">Eros SDS 2.7K 18"</option>
+        <option value="bravox_uxp_12">Bravox UXP 12" 500W (UXP12D2)</option>
+        <option value="bomber_bp_12">Bomber Bicho Papão 12" 800W</option>
+        <option value="triton_shiver_15">Triton Shiver Bass 3.8 15"</option>
+        <option value="custom">Personalizado (Manual)</option>
+      </select>
+      <button id="btnNew" class="btn">🆕 Novo</button>
+      <button id="btnAutoAlign" class="btn btn-primary">⚡ Sugerir Ótimo</button>
+      <button id="btnOpen" class="btn">📂 Abrir .sombr</button>
+      <button id="btnSave" class="btn">💾 Salvar .sombr</button>
+      <button id="btnPdf" class="btn">📄 Exportar PDF</button>
+      <button id="btnUpdate" class="btn" title="Baixar última atualização do GitHub (tecproms/sombr)">🔄 Atualizar</button>
+    </div>
+  </header>
+
+  <div id="mod-acustica" class="workspace">
+    <!-- LEFT SIDEBAR: PARAMETERS -->
+    <aside class="sidebar">
+      <!-- Box Type -->
+      <div class="card">
+        <div class="card-title">Tipo de Caixa Acústica</div>
+        <div class="seg" id="segBoxType">
+          <button data-val="ported" class="active">Dutada</button>
+          <button data-val="sealed">Selada</button>
+          <button data-val="bandpass4">Band-Pass</button>
+          <button data-val="euclides">Euclides</button>
+        </div>
+
+        <div class="grid-2" style="margin-top:10px;">
+          <div class="field">
+            <label>Qtde. Falantes</label>
+            <input id="inQty" type="number" min="1" max="8" value="1" class="mono" />
+          </div>
+          <div class="field">
+            <label>Potência (W RMS)</label>
+            <input id="inPower" type="number" min="10" max="20000" step="50" value="350" class="mono" />
+          </div>
+          <div class="field">
+            <label id="lblVbMain">Vol. Líquido Vb (L)</label>
+            <input id="inVb" type="number" min="3" max="1500" step="0.5" value="45" class="mono" />
+          </div>
+          <div class="field" id="wrapFb">
+            <label>Sintonia Fb (Hz)</label>
+            <input id="inFb" type="number" min="18" max="120" step="0.5" value="38" class="mono" />
+          </div>
+          <div class="field hidden" id="wrapVbRear">
+            <label>Câmara Selada (L)</label>
+            <input id="inVbRear" type="number" min="3" max="1000" step="0.5" value="30" class="mono" />
+          </div>
+          <div class="field">
+            <label>Perdas QL</label>
+            <input id="inQL" type="number" min="3" max="20" step="0.5" value="7" class="mono" />
+          </div>
+          <div class="field">
+            <label>Travamentos (L)</label>
+            <input id="inBracing" type="number" min="0" max="50" step="0.5" value="0" class="mono" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Thiele-Small -->
+      <div class="card">
+        <div class="card-title">
+          <span>Parâmetros Thiele-Small</span>
+          <span id="driverBadge" class="mono" style="color:var(--muted);font-size:10px;">12"</span>
+        </div>
+        <div class="grid-3">
+          <div class="field"><label>Diâm (pol)</label><input id="tsDiam" type="number" value="12" class="mono" /></div>
+          <div class="field"><label>Fs (Hz)</label><input id="tsFs" type="number" step="0.1" value="28.9" class="mono" /></div>
+          <div class="field"><label>Vas (L)</label><input id="tsVas" type="number" step="0.1" value="71.98" class="mono" /></div>
+          <div class="field"><label>Qts</label><input id="tsQts" type="number" step="0.001" value="0.53" class="mono" /></div>
+          <div class="field"><label>Qes</label><input id="tsQes" type="number" step="0.001" value="0.569" class="mono" /></div>
+          <div class="field"><label>Qms</label><input id="tsQms" type="number" step="0.01" value="7.656" class="mono" /></div>
+          <div class="field"><label>Xmax (mm)</label><input id="tsXmax" type="number" step="0.5" value="10" class="mono" /></div>
+          <div class="field"><label>Sd (cm²)</label><input id="tsSd" type="number" value="527" class="mono" /></div>
+          <div class="field"><label>Re (Ω)</label><input id="tsRe" type="number" step="0.1" value="3.9" class="mono" /></div>
+          <div class="field"><label>Sens (dB)</label><input id="tsSens" type="number" step="0.1" value="87.1" class="mono" /></div>
+          <div class="field"><label>Vol Fal (L)</label><input id="tsDisp" type="number" step="0.1" value="3.0" class="mono" /></div>
+          <div class="field"><label>Vd (L)</label><input id="tsVd" type="text" readonly value="0,527" class="mono" style="opacity:0.7;" /></div>
+        </div>
+      </div>
+
+      <!-- Duto -->
+      <div class="card" id="cardPort">
+        <div class="card-title">Geometria do Duto</div>
+        <div class="seg" id="segPortType" style="margin-bottom:8px;">
+          <button data-val="triangle" class="active">Triângulo</button>
+          <button data-val="slot">Régua</button>
+          <button data-val="round">Circular</button>
+        </div>
+        <div id="port-triangle" class="grid-3">
+          <div class="field"><label>Qtde</label><input id="triQty" type="number" min="1" max="8" value="4" class="mono" /></div>
+          <div class="field"><label>Cateto A</label><input id="triA" type="number" step="0.5" value="7" class="mono" /></div>
+          <div class="field"><label>Cateto B</label><input id="triB" type="number" step="0.5" value="7" class="mono" /></div>
+        </div>
+        <div id="port-slot" class="grid-3 hidden">
+          <div class="field"><label>Qtde</label><input id="slotQty" type="number" min="1" max="4" value="1" class="mono" /></div>
+          <div class="field"><label>Larg (cm)</label><input id="slotW" type="number" step="0.5" value="5" class="mono" /></div>
+          <div class="field"><label>Alt Int (Auto)</label><input id="slotH" type="number" step="0.1" value="35" readonly class="mono" style="opacity:0.75;" title="Acompanha automaticamente a altura interna da caixa" /></div>
+        </div>
+        <div id="port-round" class="grid-2 hidden">
+          <div class="field"><label>Qtde Tubos</label><input id="roundQty" type="number" min="1" max="8" value="1" class="mono" /></div>
+          <div class="field"><label>Diâm (pol)</label><input id="roundDiamIn" type="number" step="0.5" value="4" class="mono" /></div>
+        </div>
+      </div>
+
+      <!-- Crossover & Cabin Gain -->
+      <div class="card">
+        <div class="card-title">Crossover &amp; Cabin Gain</div>
+        <div class="grid-2">
+          <div class="field"><label>HPF (Hz)</label><input id="inHpfFreq" type="number" value="30" class="mono" /></div>
+          <div class="field">
+            <label>Slope HPF</label>
+            <select id="inHpfOrder">
+              <option value="0">OFF</option>
+              <option value="2">12 dB/8ª</option>
+              <option value="4" selected>24 dB/8ª</option>
+            </select>
+          </div>
+          <div class="field"><label>LPF (Hz)</label><input id="inLpfFreq" type="number" value="120" class="mono" /></div>
+          <div class="field">
+            <label>Slope LPF</label>
+            <select id="inLpfOrder">
+              <option value="0">OFF</option>
+              <option value="2" selected>12 dB/8ª</option>
+              <option value="4">24 dB/8ª</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;gap:14px;margin-top:8px;font-size:11px;">
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+            <input id="chkXover" type="checkbox" checked /> Crossover Ativo
+          </label>
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+            <input id="chkCabin" type="checkbox" /> Cabin Gain (60Hz)
+          </label>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN TELEMETRY & 3D VIEWPORT -->
+    <main class="main-area">
+      <!-- KPI Strip -->
+      <section class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Vol. Líquido</div>
+          <div id="kpiVb" class="kpi-val mono">45,0 L</div>
+          <div id="kpiVbSub" class="kpi-sub">Dutada</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Vol. Bruto Total</div>
+          <div id="kpiVbruto" class="kpi-val mono">52,8 L</div>
+          <div id="kpiVbrutoSub" class="kpi-sub">c/ falante + duto</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Sintonia / F3</div>
+          <div id="kpiFbF3" class="kpi-val mono">38 / 40 Hz</div>
+          <div id="kpiPeak" class="kpi-sub">Pico: +0,0 dB</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">EBP (Fs/Qes)</div>
+          <div id="kpiEbp" class="kpi-val mono">50,8</div>
+          <div id="kpiEbpRec" class="kpi-sub">Dutada / Selada</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Duto (Comp.)</div>
+          <div id="kpiPortLen" class="kpi-val mono">37,1 cm</div>
+          <div id="kpiPortVol" class="kpi-sub">Ocupa 4,8 L</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Vel. Ar Duto</div>
+          <div id="kpiAirVel" class="kpi-val mono">12,3 m/s</div>
+          <div id="kpiAirStatus" class="kpi-sub"><span class="badge badge-ok">SEGURO</span></div>
+        </div>
+      </section>
+
+      <!-- Charts + 3D CAD Viewport -->
+      <section class="viz-grid">
+        <!-- Acoustic Chart -->
+        <div id="cardChart" class="card">
+          <div class="card-title">
+            <span>Analisador de Resposta &amp; Excursão</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="seg" id="segChartMode" style="width:170px;">
+                <button data-val="resp" class="active">Resposta (dB)</button>
+                <button data-val="excur">Excursão (mm)</button>
+              </div>
+              <button class="btn btn-fs" data-target="cardChart" style="padding:4px 8px;font-size:11px;" title="Tela Cheia">⛶</button>
+            </div>
+          </div>
+          <div style="position:relative;flex:1;display:flex;flex-direction:column;">
+            <canvas id="acousticCanvas" class="canvas-chart"></canvas>
+            <div id="chartTooltip" class="mono hidden" style="position:absolute;top:8px;right:8px;background:#0b1322ee;border:1px solid var(--cyan);padding:4px 8px;border-radius:6px;font-size:11px;pointer-events:none;"></div>
+          </div>
+          <div class="grid-2" style="margin-top:8px;">
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);">
+                <span>Sintonia Rápida: Volume (Vb)</span>
+                <span id="lblSliderVb" class="mono" style="color:var(--cyan);">45,0 L</span>
+              </div>
+              <input id="sliderVb" type="range" min="10" max="250" step="1" value="45" />
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);">
+                <span>Sintonia Rápida: Fb (Hz)</span>
+                <span id="lblSliderFb" class="mono" style="color:var(--amber);">38,0 Hz</span>
+              </div>
+              <input id="sliderFb" type="range" min="22" max="85" step="0.5" value="38" />
+            </div>
+          </div>
+        </div>
+
+        <!-- CAD 2D Technical Blueprint + Dimension Locks -->
+        <div id="cardCad" class="card">
+          <div class="card-title">
+            <span>Desenho Técnico CAD 2D — Encaixe e Sobreposição (cm)</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="seg" id="segCadView" style="width:245px;">
+                <button data-val="both" class="active">Ambas as Vistas</button>
+                <button data-val="front">Vista Frontal</button>
+                <button data-val="top">Corte Superior</button>
+              </div>
+              <button class="btn btn-fs" data-target="cardCad" style="padding:4px 8px;font-size:11px;" title="Tela Cheia">⛶</button>
+            </div>
+          </div>
+          <canvas id="cad2dCanvas" class="canvas-chart" style="background:#ffffff;border-color:#cbd5e1;"></canvas>
+
+          <!-- Dimension Controls with Locks -->
+          <div class="grid-3" style="margin-top:10px;">
+            <div class="field">
+              <label style="display:flex;justify-content:space-between;align-items:center;">
+                <span>Altura (cm)</span>
+                <button id="btnLockH" class="btn" style="padding:1px 6px;font-size:10px;" title="Travar/Destravar Altura">🔒 Trava</button>
+              </label>
+              <input id="boxH" type="number" step="0.5" value="38" class="mono" />
+            </div>
+            <div class="field">
+              <label style="display:flex;justify-content:space-between;align-items:center;">
+                <span>Largura (cm)</span>
+                <button id="btnLockW" class="btn" style="padding:1px 6px;font-size:10px;" title="Travar/Destravar Largura">🔒 Trava</button>
+              </label>
+              <input id="boxW" type="number" step="0.5" value="48" class="mono" />
+            </div>
+            <div class="field">
+              <label style="display:flex;justify-content:space-between;align-items:center;">
+                <span>Profundidade (cm)</span>
+                <button id="btnLockD" class="btn" style="padding:1px 6px;font-size:10px;border-color:var(--cyan);color:var(--cyan);" title="Travar/Destravar Profundidade">🔓 Auto</button>
+              </label>
+              <input id="boxD" type="number" step="0.5" value="38" readonly class="mono" style="opacity:0.75;" />
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:8px;">
+            <div class="field">
+              <label>Formato da Caixa</label>
+              <select id="boxShape">
+                <option value="rect">Retangular</option>
+                <option value="trap">Trapezoidal</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Chapa / Material (MDF)</label>
+              <select id="woodThick">
+                <option value="15" selected>MDF 15mm Cru (15mm)</option>
+              </select>
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--cyan);cursor:pointer;">
+            <input id="chkRoundHalf" type="checkbox" checked /> Arredondar medidas de corte de 0,5 em 0,5 cm (sem medidas quebradas)
+          </label>
+        </div>
+      </section>
+
+      <!-- Cut List (Marcenaria) -->
+      <section class="card">
+        <div class="card-title">
+          <span>Plano de Corte da Caixa (Marcenaria)</span>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span id="cutSummary" class="mono" style="color:var(--text);font-size:11px;">Área: 1,12 m²</span>
+            <button id="btnSendToMaxCut" class="btn btn-primary" style="padding:4px 10px;font-size:11px;">🪚 Enviar p/ Plano de Corte →</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Peça</th>
+                <th class="text-center">Qtde</th>
+                <th class="text-right">Largura (cm)</th>
+                <th class="text-right">Altura/Comp. (cm)</th>
+                <th class="text-right">Medida em mm</th>
+              </tr>
+            </thead>
+            <tbody id="cutListBody" class="mono"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MÓDULO 2: MAXCUT INDEPENDENTE (CHAPAS, PEÇAS LIVRES & FERRAGENS)      -->
+  <!-- ===================================================================== -->
+  <div id="mod-maxcut" class="workspace hidden">
+    <!-- Left Sidebar: Sheets + Add Piece + Hardware -->
+    <aside class="sidebar">
+      <!-- Catálogo de Chapas -->
+      <div class="card">
+        <div class="card-title">Chapa / Material</div>
+        <div class="field" style="margin-bottom:8px;">
+          <label>Tipo de Chapa</label>
+          <select id="mcSheetPreset">
+            <option value="mdf15">MDF 15mm Cru (275 × 185 cm — R$ 260)</option>
+            <option value="mdf18">MDF 18mm Cru (275 × 185 cm — R$ 310)</option>
+            <option value="mdf15br">MDF 15mm Branco TX (275 × 185 cm — R$ 340)</option>
+            <option value="comp15">Compensado Naval 15mm (220 × 160 cm — R$ 290)</option>
+            <option value="custom">Personalizada</option>
+          </select>
+        </div>
+        <div class="grid-3">
+          <div class="field"><label>Larg (cm)</label><input id="mcSheetW" type="number" value="275" class="mono" /></div>
+          <div class="field"><label>Alt (cm)</label><input id="mcSheetH" type="number" value="185" class="mono" /></div>
+          <div class="field"><label>Serra (mm)</label><input id="mcKerf" type="number" step="0.5" value="4" class="mono" /></div>
+        </div>
+        <div class="grid-3" style="margin-top:8px;">
+          <div class="field"><label>Preço Chapa (R$)</label><input id="mcPrice" type="number" step="10" value="260" class="mono" /></div>
+          <div class="field"><label>Lucro (%)</label><input id="mcProfitPct" type="number" step="5" value="30" class="mono" /></div>
+          <div class="field">
+            <label>Cobrar Chapa</label>
+            <select id="mcBillMode">
+              <option value="m2" selected>Por m² Usado</option>
+              <option value="sheet">Chapa Inteira</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Adicionar Peça Livre -->
+      <div class="card">
+        <div class="card-title">
+          <span>Adicionar Peça (Qualquer Serviço)</span>
+        </div>
+        <div class="field" style="margin-bottom:6px;">
+          <label>Nome da Peça</label>
+          <input id="newPieceName" type="text" placeholder="Ex: Prateleira, Lateral, Porta..." />
+        </div>
+        <div class="grid-3" style="margin-bottom:8px;">
+          <div class="field"><label>Qtde</label><input id="newPieceQty" type="number" min="1" value="1" class="mono" /></div>
+          <div class="field"><label>Larg (cm)</label><input id="newPieceW" type="number" step="0.1" value="60" class="mono" /></div>
+          <div class="field"><label>Alt (cm)</label><input id="newPieceH" type="number" step="0.1" value="40" class="mono" /></div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="btnAddPiece" class="btn btn-primary" style="flex:1;">+ Adicionar Peça</button>
+          <button id="btnImportBox" class="btn" title="Importar peças da caixa acústica atual">📥 Da Caixa</button>
+          <button id="btnClearPieces" class="btn" title="Limpar lista">🗑️</button>
+        </div>
+      </div>
+
+      <!-- Ferragens & Insumos -->
+      <div class="card">
+        <div class="card-title">Ferragens &amp; Insumos</div>
+        <div class="field" style="margin-bottom:6px;">
+          <label>Item / Ferragem</label>
+          <input id="newHwName" type="text" placeholder="Ex: Parafuso, Cola, Alça, Borne..." />
+        </div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <div class="field"><label>Qtde</label><input id="newHwQty" type="number" min="1" value="1" class="mono" /></div>
+          <div class="field"><label>Valor Unit. (R$)</label><input id="newHwPrice" type="number" step="0.5" value="15" class="mono" /></div>
+        </div>
+        <button id="btnAddHw" class="btn btn-primary" style="width:100%;">+ Adicionar Ferragem</button>
+      </div>
+    </aside>
+
+    <!-- Main Area: MaxCut Visual + Lists + Budget -->
+    <main class="main-area">
+      <!-- Budget KPIs -->
+      <section class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Chapas Necessárias</div>
+          <div id="mcKpiSheets" class="kpi-val mono">1 un</div>
+          <div id="mcKpiEff" class="kpi-sub">Aproveit: 0%</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Sobra / Retalho</div>
+          <div id="mcKpiWaste" class="kpi-val mono">0%</div>
+          <div id="mcKpiArea" class="kpi-sub">Área: 0,00 m²</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Custo Chapas</div>
+          <div id="mcKpiSheetCost" class="kpi-val mono">R$ 260</div>
+          <div class="kpi-sub">MDF / Compensado</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Custo Ferragens</div>
+          <div id="mcKpiHwCost" class="kpi-val mono">R$ 0</div>
+          <div id="mcKpiHwCount" class="kpi-sub">0 itens</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Preço / m²</div>
+          <div id="mcKpiM2Price" class="kpi-val mono">R$ 51,11</div>
+          <div class="kpi-sub">Valor por m²</div>
+        </div>
+        <div class="kpi" style="border-top-color:var(--green);">
+          <div class="kpi-label">Total Venda</div>
+          <div id="mcKpiTotal" class="kpi-val mono" style="color:var(--green);">R$ 410</div>
+          <div class="kpi-sub">Material + Ferrag + Lucro</div>
+        </div>
+      </section>
+
+      <!-- Visual Sheet Layout -->
+      <section class="card">
+        <div class="card-title">
+          <span>Mapa de Corte na Chapa (Otimização Automática)</span>
+          <span id="maxcutStats" class="mono" style="color:var(--cyan);font-size:11px;">1 chapa</span>
+        </div>
+        <canvas id="maxcutCanvas" style="height:310px;"></canvas>
+      </section>
+
+      <!-- Tables: Pieces & Hardware side-by-side -->
+      <section class="viz-grid">
+        <div class="card">
+          <div class="card-title"><span>Lista de Peças para Corte</span></div>
+          <div style="overflow-x:auto;max-height:240px;overflow-y:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Peça</th>
+                  <th class="text-center">Qtde</th>
+                  <th class="text-right">Medidas (cm)</th>
+                  <th class="text-center">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="mcPiecesBody" class="mono"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Ferragens &amp; Insumos do Orçamento</span></div>
+          <div style="overflow-x:auto;max-height:240px;overflow-y:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th class="text-center">Qtde</th>
+                  <th class="text-right">Subtotal</th>
+                  <th class="text-center">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="mcHwBody" class="mono"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Resumo Financeiro Estilo MaxCut -->
+      <section class="card">
+        <div class="card-title">
+          <span>📊 Resumo Financeiro &amp; Orçamento (Por Chapa e Por m²)</span>
+          <span id="mcPricePerM2" class="mono" style="color:var(--amber);font-size:11px;">R$ 51,11 / m²</span>
+        </div>
+        <div class="grid-3" style="gap:10px;font-size:12px;">
+          <div style="background:#080e18;border:1px solid var(--border);border-radius:8px;padding:10px;">
+            <div style="color:var(--muted);font-size:10px;text-transform:uppercase;">Material (Por Chapa vs Por m²)</div>
+            <div id="sumMatSheet" class="mono" style="margin-top:4px;">Chapa inteira: R$ 260,00</div>
+            <div id="sumMatM2" class="mono" style="color:var(--cyan);">Proporcional m²: R$ 57,00</div>
+          </div>
+          <div style="background:#080e18;border:1px solid var(--border);border-radius:8px;padding:10px;">
+            <div style="color:var(--muted);font-size:10px;text-transform:uppercase;">Custo Total de Produção</div>
+            <div id="sumProdCost" class="mono" style="font-size:16px;font-weight:700;margin-top:4px;">R$ 478,00</div>
+            <div id="sumProdBreak" style="color:var(--muted);font-size:11px;">Material + Ferragens + MO</div>
+          </div>
+          <div style="background:#080e18;border:1px solid var(--green);border-radius:8px;padding:10px;">
+            <div style="color:var(--green);font-size:10px;text-transform:uppercase;font-weight:700;">Lucro &amp; Preço Final de Venda</div>
+            <div id="sumSalePrice" class="mono" style="font-size:18px;font-weight:800;color:var(--green);margin-top:2px;">R$ 621,40</div>
+            <div id="sumProfitVal" class="mono" style="color:var(--amber);font-size:11px;">Lucro líquido: +R$ 143,40 (30%)</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MÓDULO 3: GERENCIAR MATERIAIS (CADASTRO DE CHAPAS)                    -->
+  <!-- ===================================================================== -->
+  <div id="mod-materiais" class="workspace hidden">
+    <aside class="sidebar">
+      <div class="card">
+        <div class="card-title">Cadastrar Nova Chapa</div>
+        <div class="field" style="margin-bottom:8px;">
+          <label>Nome do Material</label>
+          <input id="matName" type="text" placeholder="Ex: MDF 15mm Cru, Naval 18mm..." />
+        </div>
+        <div class="grid-3" style="margin-bottom:8px;">
+          <div class="field"><label>Espess (mm)</label><input id="matThick" type="number" value="15" class="mono" /></div>
+          <div class="field"><label>Larg (cm)</label><input id="matW" type="number" value="275" class="mono" /></div>
+          <div class="field"><label>Alt (cm)</label><input id="matH" type="number" value="185" class="mono" /></div>
+        </div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <div class="field"><label>Custo Chapa (R$)</label><input id="matCost" type="number" step="5" value="260" class="mono" /></div>
+          <div class="field"><label>Venda Chapa (R$)</label><input id="matSale" type="number" step="5" value="420" class="mono" /></div>
+        </div>
+        <div class="field" style="margin-bottom:8px;">
+          <label>Trabalhar por</label>
+          <select id="matBillMode">
+            <option value="m2" selected>Por m² Usado</option>
+            <option value="sheet">Chapa Inteira</option>
+          </select>
+        </div>
+        <div style="background:#080e18;border:1px solid var(--border);border-radius:6px;padding:8px;margin-bottom:10px;font-size:11px;display:flex;flex-direction:column;gap:4px;">
+          <div style="display:flex;justify-content:space-between;">
+            <span style="color:var(--muted);">Custo / m²:</span>
+            <span id="matPreviewCostM2" class="mono" style="color:var(--text);font-weight:700;">R$ 51,11 / m²</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;">
+            <span style="color:var(--muted);">Venda / m²:</span>
+            <span id="matPreviewSaleM2" class="mono" style="color:var(--green);font-weight:700;">R$ 82,56 / m²</span>
+          </div>
+        </div>
+        <button id="btnSaveMaterial" class="btn btn-primary" style="width:100%;">+ Salvar Chapa no Catálogo</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <section class="card">
+        <div class="card-title">
+          <span>Chapas Cadastradas (Salvas Automaticamente)</span>
+          <span id="matCountLabel" class="mono" style="color:var(--muted);font-size:11px;">4 materiais</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Material</th>
+                <th class="text-center">Espessura</th>
+                <th class="text-center">Medidas (cm)</th>
+                <th class="text-right">Custo Chapa</th>
+                <th class="text-right">Venda Chapa</th>
+                <th class="text-right">Custo / Venda m²</th>
+                <th class="text-center">Cobrança</th>
+                <th class="text-center">Ação</th>
+              </tr>
+            </thead>
+            <tbody id="matTableBody" class="mono"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="engine.js"></script>
+  <script src="cad2d.js"></script>
+  <script src="maxcut.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
