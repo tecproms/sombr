@@ -1015,14 +1015,23 @@ function updateMaxCutUI() {
   }
 
   $('mcPiecesBody').innerHTML = mcPieces.length
-    ? mcPieces.map((p, i) => `
+    ? mcPieces.map((p, i) => {
+      const pAreaM2 = (p.w * p.h * p.qty) / 10000;
+      const pCost = pAreaM2 * pricePerM2;
+      const pSale = pCost * (1 + profitPct / 100);
+      const pProfit = pSale - pCost;
+      return `
       <tr>
         <td style="font-family:sans-serif;font-weight:600;">${p.name}</td>
         <td class="text-center">${p.qty}</td>
         <td class="text-right">${fmt(p.w, 1)} × ${fmt(p.h, 1)}</td>
+        <td class="text-right">R$ ${fmt(pCost, 2)}</td>
+        <td class="text-right" style="color:var(--cyan);">R$ ${fmt(pSale, 2)}</td>
+        <td class="text-right" style="color:var(--green);">+R$ ${fmt(pProfit, 2)}</td>
         <td class="text-center"><button class="btn" style="padding:1px 6px;font-size:10px;" onclick="removeMcPiece(${i})">✕</button></td>
-      </tr>`).join('')
-    : '<tr><td colspan="4" class="text-center" style="color:var(--muted);">Adicione peças ou clique em "📥 Da Caixa"</td></tr>';
+      </tr>`;
+    }).join('')
+    : '<tr><td colspan="7" class="text-center" style="color:var(--muted);">Adicione peças ou clique em "📥 Da Caixa"</td></tr>';
 
   $('mcHwBody').innerHTML = mcHardware.length
     ? mcHardware.map((h, i) => {
