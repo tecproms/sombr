@@ -932,8 +932,10 @@ $('btnAddPiece').addEventListener('click', () => {
 $('btnAddHw').addEventListener('click', () => {
   const name = ($('newHwName').value || '').trim() || `Ferragem ${mcHardware.length + 1}`;
   const qty = Math.max(1, parseInt($('newHwQty').value) || 1);
-  const price = Math.max(0, parseFloat($('newHwPrice').value) || 0);
-  mcHardware.push({ name, qty, price });
+  const cost = Math.max(0, parseFloat($('newHwCost')?.value) || 0);
+  const rawPrice = parseFloat($('newHwPrice')?.value);
+  const price = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : cost;
+  mcHardware.push({ name, qty, cost, price });
   $('newHwName').value = '';
   updateMaxCutUI();
 });
@@ -966,18 +968,23 @@ function updateMaxCutUI() {
   const billMode = $('mcBillMode') ? $('mcBillMode').value : 'sheet';
   const matCostActive = billMode === 'm2' ? matCostM2 : mc.totalCost;
 
-  const hwTotal = mcHardware.reduce((s, h) => s + h.qty * h.price, 0);
+  const hwCostTotal = mcHardware.reduce((s, h) => s + h.qty * (h.cost != null ? h.cost : h.price), 0);
   const profitPct = Math.max(0, parseFloat($('mcProfitPct')?.value) || 0);
-  const prodCost = matCostActive + hwTotal;
-  const profitVal = prodCost * (profitPct / 100);
-  const salePrice = prodCost + profitVal;
+  const hwSaleTotal = mcHardware.reduce((s, h) => {
+    const hCost = h.cost != null ? h.cost : h.price;
+    const unitSale = (h.price > hCost) ? h.price : hCost * (1 + profitPct / 100);
+    return s + h.qty * unitSale;
+  }, 0);
+  const prodCost = matCostActive + hwCostTotal;
+  const salePrice = matCostActive * (1 + profitPct / 100) + hwSaleTotal;
+  const profitVal = salePrice - prodCost;
 
   $('mcKpiSheets').textContent = `${mc.sheetCount} un`;
   $('mcKpiEff').textContent = `Aproveit: ${fmt(mc.efficiencyPct, 1)}%`;
   $('mcKpiWaste').textContent = `${fmt(mc.wastePct, 1)}%`;
   $('mcKpiArea').textContent = `Área: ${fmt(mc.usedM2, 2)} m²`;
   $('mcKpiSheetCost').textContent = `R$ ${fmt(matCostActive, 2)}`;
-  $('mcKpiHwCost').textContent = `R$ ${fmt(hwTotal, 2)}`;
+  $('mcKpiHwCost').textContent = `R$ ${fmt(hwCostTotal, 2)}`;
   $('mcKpiHwCount').textContent = `${mcHardware.length} itens`;
   if ($('mcKpiM2Price')) $('mcKpiM2Price').textContent = `R$ ${fmt(pricePerM2, 2)}`;
   $('mcKpiTotal').textContent = `R$ ${fmt(salePrice, 2)}`;
@@ -990,7 +997,7 @@ function updateMaxCutUI() {
     $('sumMatSheet').style.display = billMode === 'sheet' ? 'block' : 'none';
     $('sumMatM2').style.display = billMode === 'm2' ? 'block' : 'none';
     $('sumProdCost').textContent = `R$ ${fmt(prodCost, 2)}`;
-    $('sumProdBreak').textContent = `Material: R$ ${fmt(matCostActive, 2)} · Ferragens: R$ ${fmt(hwTotal, 2)}`;
+    $('sumProdBreak').textContent = `Material: R$ ${fmt(matCostActive, 2)} · Ferragens: R$ ${fmt(hwCostTotal, 2)}`;
     $('sumSalePrice').textContent = `R$ ${fmt(salePrice, 2)}`;
     $('sumProfitVal').textContent = `Lucro líquido: +R$ ${fmt(profitVal, 2)} (${fmt(profitPct, 0)}%)`;
   }
@@ -1006,14 +1013,18 @@ function updateMaxCutUI() {
     : '<tr><td colspan="4" class="text-center" style="color:var(--muted);">Adicione peças ou clique em "📥 Da Caixa"</td></tr>';
 
   $('mcHwBody').innerHTML = mcHardware.length
-    ? mcHardware.map((h, i) => `
+    ? mcHardware.map((h, i) => {
+      const hCost = h.cost != null ? h.cost : h.price;
+      return `
       <tr>
         <td style="font-family:sans-serif;font-weight:600;">${h.name}</td>
         <td class="text-center">${h.qty}</td>
+        <td class="text-right">R$ ${fmt(h.qty * hCost, 2)}</td>
         <td class="text-right">R$ ${fmt(h.qty * h.price, 2)}</td>
         <td class="text-center"><button class="btn" style="padding:1px 6px;font-size:10px;" onclick="removeMcHw(${i})">✕</button></td>
-      </tr>`).join('')
-    : '<tr><td colspan="4" class="text-center" style="color:var(--muted);">Nenhuma ferragem adicionada</td></tr>';
+      </tr>`;
+    }).join('')
+    : '<tr><td colspan="5" class="text-center" style="color:var(--muted);">Nenhuma ferragem adicionada</td></tr>';
 }
 
 function resetProject() {
