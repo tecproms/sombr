@@ -1086,6 +1086,7 @@ function updateMaxCutUI() {
 function resetProject() {
   uiState.lastCalc = null;
   if ($('presetSelect')) $('presetSelect').value = '';
+  if ($('chkXover')) $('chkXover').checked = false;
   const clearIds = [
     'inPower', 'inVb', 'inFb', 'tsDiam', 'tsFs', 'tsVas', 'tsQts', 'tsQes',
     'tsQms', 'tsXmax', 'tsSd', 'tsRe', 'tsSens', 'tsDisp', 'tsVd',
