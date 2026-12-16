@@ -273,10 +273,26 @@ input[type="range"] {
   .viz-grid { grid-template-columns: 1fr; }
 }
 
+@page {
+  size: A4;
+  margin: 0;
+}
+
 @media print {
   .no-print, .btn-fs, #btnSendToMaxCut, input[type="range"] { display: none !important; }
   .print-only { display: flex !important; }
-  html, body, .workspace, .sidebar, .main-area {
+  html, body {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .workspace, .sidebar, .main-area {
     background: #ffffff !important;
     color: #0f172a !important;
     padding: 0 !important;

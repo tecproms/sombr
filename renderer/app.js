@@ -476,16 +476,17 @@ function renderPrintCutSheet() {
 
   $('pcsListBody').innerHTML = mcPieces.map((p, i) => `
     <tr style="border-bottom:1px solid #cbd5e1;">
-      <td style="padding:4px;text-align:center;color:#000;">${i + 1}</td>
-      <td style="padding:4px;text-align:right;color:#000;">${fmt(p.h, 1)} cm</td>
-      <td style="padding:4px;text-align:right;color:#000;">${fmt(p.w, 1)} cm</td>
-      <td style="padding:4px;text-align:center;color:#000;">${p.qty}</td>
+      <td style="padding:4px 6px;text-align:center;color:#000;">${i + 1}</td>
+      <td style="padding:4px 6px;text-align:left;color:#000;font-weight:600;">${p.name || 'Peça'}</td>
+      <td style="padding:4px 6px;text-align:right;color:#000;">${fmt(p.h, 1)} cm</td>
+      <td style="padding:4px 6px;text-align:right;color:#000;">${fmt(p.w, 1)} cm</td>
+      <td style="padding:4px 6px;text-align:center;color:#000;">${p.qty}</td>
     </tr>
   `).join('');
 
-  // Draw crisp white-background black-line sheet diagram
+  // Draw crisp white-background black-line sheet diagram (full-width proportional)
   const canvas = $('pcsCanvas');
-  const W = 720, H = 500;
+  const W = 1000, H = 680;
   canvas.width = W * 2;
   canvas.height = H * 2;
   const ctx = canvas.getContext('2d');
@@ -494,31 +495,32 @@ function renderPrintCutSheet() {
   ctx.fillRect(0, 0, W, H);
 
   const sheet = res.sheets[0];
-  const padL = 36, padT = 26, padR = 16, padB = 16;
+  const padL = 42, padT = 30, padR = 16, padB = 18;
   const scale = Math.min((W - padL - padR) / res.sheetW, (H - padT - padB) / res.sheetH);
   const sw = res.sheetW * scale;
   const sh = res.sheetH * scale;
-  const ox = padL, oy = padT;
+  const ox = padL + (W - padL - padR - sw) / 2;
+  const oy = padT + (H - padT - padB - sh) / 2;
 
   ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.8;
   ctx.strokeRect(ox, oy, sw, sh);
 
   // Dashed center line: Meio
   const midX = ox + sw / 2;
   ctx.save();
   ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 1;
-  ctx.setLineDash([4, 4]);
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([5, 5]);
   ctx.beginPath();
   ctx.moveTo(midX, oy);
   ctx.lineTo(midX, oy + sh);
   ctx.stroke();
   ctx.restore();
   ctx.fillStyle = '#475569';
-  ctx.font = 'bold 10px "Segoe UI", sans-serif';
+  ctx.font = 'bold 12px "Segoe UI", sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(`Meio (${(res.sheetW / 2).toFixed(1)} cm)`, midX + 5, oy + 14);
+  ctx.fillText(`Meio (${(res.sheetW / 2).toFixed(1)} cm)`, midX + 6, oy + 16);
 
   // Dashed line at end of placed pieces: Retalho mínimo
   if (sheet.placed.length > 0) {
@@ -527,26 +529,26 @@ function renderPrintCutSheet() {
     const endX = ox + usedMaxX * scale;
     ctx.save();
     ctx.strokeStyle = '#059669';
-    ctx.lineWidth = 1.3;
-    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 5]);
     ctx.beginPath();
     ctx.moveTo(endX, oy);
     ctx.lineTo(endX, oy + sh);
     ctx.stroke();
     ctx.restore();
     ctx.fillStyle = '#059669';
-    ctx.font = 'bold 10px "Segoe UI", sans-serif';
+    ctx.font = 'bold 12px "Segoe UI", sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`Retalho mín: ${usedMaxX.toFixed(1)} × ${usedMaxY.toFixed(1)} cm`, endX + 5, oy + sh - 8);
+    ctx.fillText(`Retalho mín: ${usedMaxX.toFixed(1)} × ${usedMaxY.toFixed(1)} cm`, endX + 6, oy + sh - 10);
   }
 
   // Outer sheet dimensions
   ctx.fillStyle = '#000000';
-  ctx.font = 'bold 12px "Segoe UI", sans-serif';
+  ctx.font = 'bold 14px "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(`${res.sheetW} cm`, ox + sw / 2, oy - 8);
+  ctx.fillText(`${res.sheetW} cm`, ox + sw / 2, oy - 10);
   ctx.save();
-  ctx.translate(ox - 12, oy + sh / 2);
+  ctx.translate(ox - 16, oy + sh / 2);
   ctx.rotate(-Math.PI / 2);
   ctx.fillText(`${res.sheetH} cm`, 0, 0);
   ctx.restore();
@@ -558,28 +560,28 @@ function renderPrintCutSheet() {
     const pw = p.w * scale;
     const ph = p.h * scale;
     ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.4;
     ctx.strokeRect(px, py, pw, ph);
 
     ctx.fillStyle = '#000000';
-    if (pw > 30 && ph > 18) {
-      ctx.font = '10px "Segoe UI", sans-serif';
+    if (pw > 34 && ph > 20) {
+      ctx.font = '11px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`${p.w.toFixed(1)} cm`, px + pw / 2, py + 12);
+      ctx.fillText(`${p.w.toFixed(1)} cm`, px + pw / 2, py + 14);
     }
-    if (ph > 34 && pw > 24) {
+    if (ph > 38 && pw > 26) {
       ctx.save();
-      ctx.translate(px + 11, py + ph / 2);
+      ctx.translate(px + 13, py + ph / 2);
       ctx.rotate(-Math.PI / 2);
-      ctx.font = '10px "Segoe UI", sans-serif';
+      ctx.font = '11px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(`${p.h.toFixed(1)} cm`, 0, 0);
       ctx.restore();
     }
-    if (pw > 28 && ph > 24) {
-      ctx.font = 'bold 10px "Segoe UI", sans-serif';
+    if (pw > 32 && ph > 26) {
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`${idx + 1}. ${p.name.slice(0, 12)}`, px + pw / 2 + 4, py + ph / 2 + 4);
+      ctx.fillText(`${idx + 1}. ${p.name.slice(0, 14)}`, px + pw / 2 + 5, py + ph / 2 + 4);
     }
   });
 }

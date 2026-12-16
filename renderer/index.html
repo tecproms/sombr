@@ -20,53 +20,55 @@
   </div>
 
   <!-- PRINT / PDF A4 CUT-SHEET (visible only when exporting PDF from Plano de Corte) -->
-  <div id="printCutSheet" style="display:none;background:#fff;color:#000;font-family:'Segoe UI',sans-serif;border:1.5px solid #000;">
-    <div style="display:grid;grid-template-columns:230px 1fr;min-height:980px;">
-      <!-- Left Column -->
-      <div style="border-right:1.5px solid #000;display:flex;flex-direction:column;justify-content:space-between;">
-        <div>
-          <div style="padding:10px;border-bottom:1px solid #000;text-align:center;">
-            <div id="pcsMatName" style="font-weight:800;font-size:13px;">MDF 15mm Cru</div>
-            <div id="pcsSheetSize" style="font-size:11px;margin-top:3px;">Chapa: 275 cm × 185 cm</div>
+  <div id="printCutSheet" style="display:none;background:#ffffff;color:#000000;font-family:'Segoe UI',sans-serif;padding:8mm;width:100%;box-sizing:border-box;">
+    <div style="border:1.5px solid #000;background:#fff;">
+      <!-- Top Header Bar -->
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1.5px solid #000;gap:14px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img src="logo.png" alt="SomBR" style="width:44px;height:44px;object-fit:contain;" />
+          <div>
+            <div style="font-size:18px;font-weight:800;line-height:1.15;">Distribuição de Corte — SomBR</div>
+            <div style="font-size:11px;margin-top:2px;">
+              <strong id="pcsMatName">MDF 15mm Cru</strong> · <span id="pcsSheetSize">Chapa: 275 cm × 185 cm</span>
+            </div>
           </div>
-          <div style="padding:6px 8px;font-weight:700;font-size:12px;text-align:center;border-bottom:1px solid #000;">Lista dos Cortes</div>
-          <table style="width:100%;border-collapse:collapse;font-size:11px;color:#000;">
-            <thead>
-              <tr style="border-bottom:1px solid #000;">
-                <th style="padding:4px;color:#000;text-align:center;">Nº</th>
-                <th style="padding:4px;color:#000;text-align:right;">Comp.</th>
-                <th style="padding:4px;color:#000;text-align:right;">Larg.</th>
-                <th style="padding:4px;color:#000;text-align:center;">Qtd</th>
-              </tr>
-            </thead>
-            <tbody id="pcsListBody"></tbody>
-          </table>
         </div>
-        <div>
-          <div style="border-top:1px solid #000;padding:12px;text-align:center;">
-            <div style="font-size:11px;">Ocorrências</div>
-            <div id="pcsQtySheets" style="font-size:34px;font-weight:800;margin-top:4px;">x1</div>
-          </div>
-          <div style="border-top:1px solid #000;padding:10px;text-align:center;">
-            <img src="logo.png" alt="SomBR" style="width:52px;height:52px;object-fit:contain;" />
-            <div style="font-size:11px;font-weight:700;margin-top:2px;">SomBR</div>
-          </div>
+        <div style="text-align:center;border-left:1.5px solid #000;padding-left:14px;min-width:78px;">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.4px;">Chapas</div>
+          <div id="pcsQtySheets" style="font-size:28px;font-weight:800;line-height:1.05;">x1</div>
         </div>
       </div>
-      <!-- Right Column -->
-      <div style="display:flex;flex-direction:column;">
-        <div style="padding:10px 14px;border-bottom:1.5px solid #000;">
-          <div style="font-size:18px;font-weight:800;text-align:center;margin-bottom:8px;">Distribuição de Corte — SomBR</div>
-          <div id="pcsHeaderMeta" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:11px;"></div>
-        </div>
-        <div style="flex:1;padding:14px;display:flex;align-items:flex-start;justify-content:center;">
-          <canvas id="pcsCanvas" style="width:100%;height:520px;background:#fff;border:none;"></canvas>
-        </div>
+
+      <!-- Meta KPIs Row -->
+      <div id="pcsHeaderMeta" style="display:grid;grid-template-columns:repeat(3, 1fr);gap:4px 16px;padding:8px 14px;border-bottom:1.5px solid #000;font-size:11px;background:#f8fafc;"></div>
+
+      <!-- Full-Width Cutting Distribution Diagram -->
+      <div style="padding:12px 14px;border-bottom:1.5px solid #000;background:#fff;">
+        <canvas id="pcsCanvas" style="width:100%;height:auto;display:block;background:#fff;border:none;"></canvas>
       </div>
-    </div>
-    <div style="border-top:1.5px solid #000;padding:6px 12px;display:flex;justify-content:space-between;font-size:10px;">
-      <span>SomBR — Engenharia Acústica &amp; Plano de Corte</span>
-      <span id="pcsFooterDate"></span>
+
+      <!-- Bottom Cut List Table -->
+      <div style="padding:8px 14px 10px 14px;">
+        <div style="font-weight:800;font-size:12px;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.4px;">Lista dos Cortes</div>
+        <table style="width:100%;border-collapse:collapse;font-size:11px;color:#000;">
+          <thead>
+            <tr style="border-bottom:1.5px solid #000;background:#f8fafc;">
+              <th style="padding:4px 6px;color:#000;text-align:center;width:36px;">Nº</th>
+              <th style="padding:4px 6px;color:#000;text-align:left;">Peça</th>
+              <th style="padding:4px 6px;color:#000;text-align:right;width:90px;">Comp.</th>
+              <th style="padding:4px 6px;color:#000;text-align:right;width:90px;">Larg.</th>
+              <th style="padding:4px 6px;color:#000;text-align:center;width:54px;">Qtd</th>
+            </tr>
+          </thead>
+          <tbody id="pcsListBody"></tbody>
+        </table>
+      </div>
+
+      <!-- Footer -->
+      <div style="border-top:1.5px solid #000;padding:6px 14px;display:flex;justify-content:space-between;font-size:10px;color:#334155;">
+        <span>SomBR — Engenharia Acústica &amp; Plano de Corte</span>
+        <span id="pcsFooterDate"></span>
+      </div>
     </div>
   </div>
 
