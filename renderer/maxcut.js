@@ -42,16 +42,26 @@ class MaxCutOptimizer {
         ? [{ w: item.w, h: item.h, rot: false }, { w: item.h, h: item.w, rot: true }]
         : [{ w: item.w, h: item.h, rot: false }];
 
-      // 1. Try existing columns
+      // 1. Try existing columns — pick the tightest width fit (minimizes col.w - o.w)
+      let best = null;
       for (const col of sheet.cols) {
         for (const o of orientations) {
           if (o.w <= col.w && col.y + o.h <= sheetH) {
-            sheet.placed.push({ x: col.x, y: col.y, w: o.w, h: o.h, rot: o.rot, name: item.name, color: item.color });
-            col.y += o.h + kerf;
-            sheet.usedArea += o.w * o.h;
-            return true;
+            const slack = col.w - o.w;
+            if (!best || slack < best.slack || (slack === best.slack && o.h > best.o.h)) {
+              best = { col, o, slack };
+            }
           }
         }
+      }
+      if (best) {
+        const { col, o } = best;
+        const placedItem = { x: col.x, y: col.y, w: o.w, h: o.h, rot: o.rot, name: item.name, color: item.color };
+        col.items.push(placedItem);
+        sheet.placed.push(placedItem);
+        col.y += o.h + kerf;
+        sheet.usedArea += o.w * o.h;
+        return true;
       }
 
       // 2. Open a new column on the right
@@ -60,9 +70,10 @@ class MaxCutOptimizer {
       orientations.sort((a, b) => a.w - b.w);
       for (const o of orientations) {
         if (usedX + o.w <= sheetW && o.h <= sheetH) {
-          const col = { x: usedX, w: o.w, y: o.h + kerf };
+          const placedItem = { x: usedX, y: 0, w: o.w, h: o.h, rot: o.rot, name: item.name, color: item.color };
+          const col = { x: usedX, w: o.w, y: o.h + kerf, items: [placedItem] };
           sheet.cols.push(col);
-          sheet.placed.push({ x: usedX, y: 0, w: o.w, h: o.h, rot: o.rot, name: item.name, color: item.color });
+          sheet.placed.push(placedItem);
           sheet.usedArea += o.w * o.h;
           return true;
         }
@@ -80,6 +91,18 @@ class MaxCutOptimizer {
         tryPlaceOnSheet(s, item);
         sheets.push(s);
       }
+    });
+
+    // Order pieces inside each column by width descending (e.g., 40 -> 37 -> 32) for clean progressive cuts
+    sheets.forEach(sheet => {
+      sheet.cols.forEach(col => {
+        col.items.sort((a, b) => (b.w - a.w) || (b.h - a.h));
+        let curY = 0;
+        col.items.forEach(p => {
+          p.y = curY;
+          curY += p.h + kerf;
+        });
+      });
     });
 
     const totalSheetArea = sheets.length * sheetW * sheetH;
