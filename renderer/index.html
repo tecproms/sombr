@@ -509,7 +509,10 @@
       <section class="card">
         <div class="card-title">
           <span>Mapa de Corte na Chapa (Otimização Automática)</span>
-          <span id="maxcutStats" class="mono" style="color:var(--cyan);font-size:11px;">1 chapa</span>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span id="maxcutStats" class="mono" style="color:var(--cyan);font-size:11px;">1 chapa</span>
+            <button id="btnReoptimize" class="btn btn-primary" style="padding:3px 10px;font-size:11px;">⚡ Reotimizar</button>
+          </div>
         </div>
         <canvas id="maxcutCanvas" style="height:310px;"></canvas>
       </section>

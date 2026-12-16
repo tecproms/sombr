@@ -941,6 +941,13 @@ $('btnAddHw').addEventListener('click', () => {
 window.removeMcPiece = idx => { mcPieces.splice(idx, 1); updateMaxCutUI(); };
 window.removeMcHw = idx => { mcHardware.splice(idx, 1); updateMaxCutUI(); };
 
+if ($('btnReoptimize')) {
+  $('btnReoptimize').addEventListener('click', () => {
+    updateMaxCutUI();
+    showToast('Plano de corte reotimizado!');
+  });
+}
+
 function updateMaxCutUI() {
   const sheetW = parseFloat($('mcSheetW').value) || 275;
   const sheetH = parseFloat($('mcSheetH').value) || 185;
