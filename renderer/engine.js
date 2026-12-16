@@ -13,6 +13,11 @@ const PRESETS = {
     diam: 8, fs: 44.0, vas: 12.5, qts: 0.58, qes: 0.62, qms: 8.5,
     xmax: 10.0, sd: 215, re: 3.9, sens: 84.5, disp: 2.0, power: 450, vb: 22, fb: 38
   },
+  compet_300_8: {
+    name: 'Compet 300W RMS 8" (Médio-Grave V6)',
+    diam: 8, fs: 82.0, vas: 11.5, qts: 0.48, qes: 0.51, qms: 8.2,
+    xmax: 4.5, sd: 215, re: 3.6, sens: 93.5, disp: 1.5, power: 300, vb: 14, fb: 75
+  },
   bomber_1000_15: {
     name: 'Bomber 1000 15" (1000W RMS)',
     diam: 15, fs: 38.0, vas: 95.0, qts: 0.52, qes: 0.56, qms: 7.5,
