@@ -288,17 +288,19 @@ function computeAcousticProject(cfg) {
   }
 
   const cutList = [];
-  const backSlope = cfg.boxShape === 'trap' ? Math.sqrt(cfg.boxH ** 2 + (dBotExt - dTopExt) ** 2) : cfg.boxH;
-  cutList.push({ name: 'Frente (Baffle)', qty: 1, w: cfg.boxW, h: cfg.boxH });
-  cutList.push({ name: 'Fundo (Traseira)', qty: 1, w: cfg.boxW, h: backSlope });
-  cutList.push({ name: 'Tampo (Superior)', qty: 1, w: cfg.boxW, h: Math.max(2, dTopExt - 2 * cfg.woodCm) });
-  cutList.push({ name: 'Base (Inferior)', qty: 1, w: cfg.boxW, h: Math.max(2, dBotExt - 2 * cfg.woodCm) });
+  const backSlopeInt = cfg.boxShape === 'trap' ? Math.sqrt(hInt ** 2 + (dBotExt - dTopExt) ** 2) : hInt;
+  const slotOpenW = (!isSealed && cfg.portType === 'slot') ? (cfg.slotW * cfg.slotQty) : 0;
+  const baffleW = Math.max(4, wInt - slotOpenW);
+  cutList.push({ name: 'Frente (Baffle)', qty: 1, w: baffleW, h: hInt });
+  cutList.push({ name: 'Fundo (Traseira)', qty: 1, w: wInt, h: backSlopeInt });
+  cutList.push({ name: 'Tampo (Superior)', qty: 1, w: cfg.boxW, h: dTopExt });
+  cutList.push({ name: 'Base (Inferior)', qty: 1, w: cfg.boxW, h: dBotExt });
   cutList.push({
     name: cfg.boxShape === 'trap' ? 'Laterais (Trapezoidais)' : 'Laterais',
     qty: 2,
-    w: Math.max(2, dBotExt - 2 * cfg.woodCm),
+    w: dBotExt,
     h: hInt,
-    extra: cfg.boxShape === 'trap' ? `Sup: ${(dTopExt - 2 * cfg.woodCm).toFixed(1)} cm` : ''
+    extra: cfg.boxShape === 'trap' ? `Sup: ${dTopExt.toFixed(1)} cm` : ''
   });
 
   if (isBandpass) {
