@@ -343,6 +343,30 @@ class Cad2DViewer {
       // Total outside dimension (Baffle + Straight piece + L thickness)
       const topOuterY = bendCm > 1 ? (fy - straightCutPx - tPx) : (fy - straightCutPx);
       this.drawDimLine(ctx, x + wPx + 10, topOuterY, x + wPx + 10, y + dPx, `Total: ${totalWithBaffleAndL.toFixed(1)} cm`, 'right');
+    } else if (cfg.boxType !== 'sealed' && cfg.portType === 'triangle' && portLengthCm > 0) {
+      // Draw triangular port channel in top section with length dimension
+      const triW = Math.min((cfg.triA || 10) * scale, (wPx - 2 * tPx) * 0.35);
+      const maxLenPx = Math.max(8, dPx - 2 * tPx);
+      const overflow = portLengthCm > (bd - 2 * t);
+      const portLenPx = Math.min(portLengthCm * scale, maxLenPx);
+      const rx = x + wPx - tPx;
+      const fy = y + dPx - tPx;
+
+      ctx.fillStyle = overflow ? 'rgba(220,38,38,0.12)' : 'rgba(2,132,199,0.12)';
+      ctx.fillRect(rx - triW, fy - portLenPx, triW, portLenPx);
+      ctx.strokeStyle = overflow ? '#dc2626' : '#0284c7';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(rx - triW, fy - portLenPx, triW, portLenPx);
+
+      this.drawDimLine(
+        ctx,
+        x + wPx + 10,
+        fy - portLenPx,
+        x + wPx + 10,
+        fy,
+        overflow ? `⚠ ${portLengthCm.toFixed(1)} cm (EXCEDEU!)` : `Duto Triâng: ${portLengthCm.toFixed(1)} cm`,
+        'right'
+      );
     }
 
     // Left cotas (Ext & Int Depth) + Bottom cota (Width)
