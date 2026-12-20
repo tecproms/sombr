@@ -523,14 +523,18 @@
       <!-- Tables: Pieces & Hardware side-by-side -->
       <section class="viz-grid">
         <div class="card">
-          <div class="card-title"><span>Lista de Peças para Corte</span></div>
-          <div style="overflow-x:auto;max-height:240px;overflow-y:auto;">
+          <div class="card-title">
+            <span>Lista de Peças para Corte</span>
+            <span id="mcPiecesTotalM2" class="mono" style="color:var(--cyan);font-size:11px;">Total: 0,00 m²</span>
+          </div>
+          <div style="overflow-x:auto;max-height:260px;overflow-y:auto;">
             <table>
               <thead>
                 <tr>
                   <th>Peça</th>
                   <th class="text-center">Qtde</th>
                   <th class="text-right">Medidas (cm)</th>
+                  <th class="text-right">Área (m²)</th>
                   <th class="text-right">Custo</th>
                   <th class="text-right">Venda</th>
                   <th class="text-right">Lucro</th>

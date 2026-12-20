@@ -1037,17 +1037,23 @@ function updateMaxCutUI() {
     $('sumProfitVal').textContent = `Lucro líquido: +R$ ${fmt(profitVal, 2)} (${fmt(profitPct, 0)}%)`;
   }
 
-  $('mcPiecesBody').innerHTML = mcPieces.length
-    ? mcPieces.map((p, i) => {
-      const pAreaM2 = (p.w * p.h * p.qty) / 10000;
-      const pCost = pAreaM2 * pricePerM2;
-      const pSale = pCost * (1 + profitPct / 100);
-      const pProfit = pSale - pCost;
-      return `
+  let totalQty = 0, totalAreaM2 = 0, totalPCost = 0, totalPSale = 0, totalPProfit = 0;
+  const pieceRows = mcPieces.map((p, i) => {
+    const pAreaM2 = (p.w * p.h * p.qty) / 10000;
+    const pCost = pAreaM2 * pricePerM2;
+    const pSale = pCost * (1 + profitPct / 100);
+    const pProfit = pSale - pCost;
+    totalQty += p.qty;
+    totalAreaM2 += pAreaM2;
+    totalPCost += pCost;
+    totalPSale += pSale;
+    totalPProfit += pProfit;
+    return `
       <tr>
         <td style="font-family:sans-serif;font-weight:600;">${p.name}</td>
         <td class="text-center">${p.qty}</td>
         <td class="text-right">${fmt(p.w, 1)} × ${fmt(p.h, 1)}</td>
+        <td class="text-right" style="color:var(--text);font-weight:600;">${fmt(pAreaM2, 3)} m²</td>
         <td class="text-right">R$ ${fmt(pCost, 2)}</td>
         <td class="text-right" style="color:var(--cyan);">R$ ${fmt(pSale, 2)}</td>
         <td class="text-right" style="color:var(--green);">+R$ ${fmt(pProfit, 2)}</td>
@@ -1056,8 +1062,25 @@ function updateMaxCutUI() {
           <button class="btn" style="padding:1px 6px;font-size:10px;" title="Remover peça" onclick="removeMcPiece(${i})">✕</button>
         </td>
       </tr>`;
-    }).join('')
-    : '<tr><td colspan="7" class="text-center" style="color:var(--muted);">Adicione peças ou clique em "📥 Da Caixa"</td></tr>';
+  }).join('');
+
+  if ($('mcPiecesTotalM2')) {
+    $('mcPiecesTotalM2').textContent = `Total: ${fmt(totalAreaM2, 2)} m² (${totalQty} pçs)`;
+  }
+
+  $('mcPiecesBody').innerHTML = mcPieces.length
+    ? pieceRows + `
+      <tr style="border-top:2px solid var(--border);background:#0a1322;font-weight:800;">
+        <td style="font-family:sans-serif;color:var(--cyan);">TOTAL</td>
+        <td class="text-center">${totalQty}</td>
+        <td class="text-right" style="color:var(--muted);">—</td>
+        <td class="text-right" style="color:var(--cyan);">${fmt(totalAreaM2, 2)} m²</td>
+        <td class="text-right">R$ ${fmt(totalPCost, 2)}</td>
+        <td class="text-right" style="color:var(--cyan);">R$ ${fmt(totalPSale, 2)}</td>
+        <td class="text-right" style="color:var(--green);">+R$ ${fmt(totalPProfit, 2)}</td>
+        <td class="text-center"></td>
+      </tr>`
+    : '<tr><td colspan="8" class="text-center" style="color:var(--muted);">Adicione peças ou clique em "📥 Da Caixa"</td></tr>';
 
   $('mcHwBody').innerHTML = mcHardware.length
     ? mcHardware.map((h, i) => {
