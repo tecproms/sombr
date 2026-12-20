@@ -79,10 +79,9 @@
       <div class="brand-title" style="font-size:18px;letter-spacing:0.6px;">SomBR</div>
     </div>
 
-    <div class="seg" id="segMainModule" style="width:410px;">
+    <div class="seg" id="segMainModule" style="width:300px;">
       <button data-mod="acustica" class="active">🔊 Projeto Acústico</button>
       <button data-mod="maxcut">🪚 Plano de Corte</button>
-      <button data-mod="materiais">📦 Materiais</button>
     </div>
 
     <div class="toolbar">
@@ -584,74 +583,6 @@
             <div id="sumSalePrice" class="mono" style="font-size:18px;font-weight:800;color:var(--green);margin-top:2px;">R$ 621,40</div>
             <div id="sumProfitVal" class="mono" style="color:var(--amber);font-size:11px;">Lucro líquido: +R$ 143,40 (30%)</div>
           </div>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MÓDULO 3: GERENCIAR MATERIAIS (CADASTRO DE CHAPAS)                    -->
-  <!-- ===================================================================== -->
-  <div id="mod-materiais" class="workspace hidden">
-    <aside class="sidebar">
-      <div class="card">
-        <div class="card-title">Cadastrar Nova Chapa</div>
-        <div class="field" style="margin-bottom:8px;">
-          <label>Nome do Material</label>
-          <input id="matName" type="text" placeholder="Ex: MDF 15mm Cru, Naval 18mm..." />
-        </div>
-        <div class="grid-3" style="margin-bottom:8px;">
-          <div class="field"><label>Espess (mm)</label><input id="matThick" type="number" value="15" class="mono" /></div>
-          <div class="field"><label>Larg (cm)</label><input id="matW" type="number" value="275" class="mono" /></div>
-          <div class="field"><label>Alt (cm)</label><input id="matH" type="number" value="185" class="mono" /></div>
-        </div>
-        <div class="grid-2" style="margin-bottom:8px;">
-          <div class="field"><label>Custo Chapa (R$)</label><input id="matCost" type="number" step="5" value="260" class="mono" /></div>
-          <div class="field"><label>Venda Chapa (R$)</label><input id="matSale" type="number" step="5" value="420" class="mono" /></div>
-        </div>
-        <div class="field" style="margin-bottom:8px;">
-          <label>Trabalhar por</label>
-          <select id="matBillMode">
-            <option value="m2" selected>Por m² Usado</option>
-            <option value="sheet">Chapa Inteira</option>
-          </select>
-        </div>
-        <div style="background:#080e18;border:1px solid var(--border);border-radius:6px;padding:8px;margin-bottom:10px;font-size:11px;display:flex;flex-direction:column;gap:4px;">
-          <div style="display:flex;justify-content:space-between;">
-            <span style="color:var(--muted);">Custo / m²:</span>
-            <span id="matPreviewCostM2" class="mono" style="color:var(--text);font-weight:700;">R$ 51,11 / m²</span>
-          </div>
-          <div style="display:flex;justify-content:space-between;">
-            <span style="color:var(--muted);">Venda / m²:</span>
-            <span id="matPreviewSaleM2" class="mono" style="color:var(--green);font-weight:700;">R$ 82,56 / m²</span>
-          </div>
-        </div>
-        <button id="btnSaveMaterial" class="btn btn-primary" style="width:100%;">+ Salvar Chapa no Catálogo</button>
-      </div>
-    </aside>
-
-    <main class="main-area">
-      <section class="card">
-        <div class="card-title">
-          <span>Chapas Cadastradas (Salvas Automaticamente)</span>
-          <span id="matCountLabel" class="mono" style="color:var(--muted);font-size:11px;">4 materiais</span>
-        </div>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>Material</th>
-                <th class="text-center">Espessura</th>
-                <th class="text-center">Medidas (cm)</th>
-                <th class="text-right">Custo Chapa</th>
-                <th class="text-right">Venda Chapa</th>
-                <th class="text-right">Custo / Venda m²</th>
-                <th class="text-center">Cobrança</th>
-                <th class="text-center">Ação</th>
-              </tr>
-            </thead>
-            <tbody id="matTableBody" class="mono"></tbody>
-          </table>
         </div>
       </section>
     </main>
