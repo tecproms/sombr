@@ -980,6 +980,139 @@ if ($('btnSaveSheetImg')) {
   });
 }
 
+if ($('btnExportErp')) {
+  $('btnExportErp').addEventListener('click', () => {
+    updateMaxCutUI();
+    const mc = maxcut.result;
+    if (!mc) return showToast('Adicione peças antes de exportar para o ERP');
+
+    const sheetW = parseFloat($('mcSheetW')?.value) || 275;
+    const sheetH = parseFloat($('mcSheetH')?.value) || 185;
+    const kerfMm = parseFloat($('mcKerf')?.value) || 4;
+    const sheetPrice = parseFloat($('mcPrice')?.value) || 0;
+    const profitPct = Math.max(0, parseFloat($('mcProfitPct')?.value) || 0);
+    const billMode = $('mcBillMode')?.value || 'm2';
+    const sheetAreaM2 = (sheetW * sheetH) / 10000;
+    const pricePerM2 = sheetAreaM2 > 0 ? sheetPrice / sheetAreaM2 : 0;
+    const matCostM2 = mc.usedM2 * pricePerM2;
+    const matCostActive = billMode === 'm2' ? matCostM2 : mc.totalCost;
+
+    const selId = $('mcSheetPreset')?.value;
+    const matObj = materialsCatalog.find(x => x.id === selId) || { name: 'MDF 15mm', thick: 15 };
+
+    const round2 = v => Math.round((v + Number.EPSILON) * 100) / 100;
+    const round4 = v => Math.round((v + Number.EPSILON) * 10000) / 10000;
+
+    const pecas = mcPieces.map((p, idx) => {
+      const areaUnitM2 = (p.w * p.h) / 10000;
+      const areaTotalM2 = areaUnitM2 * p.qty;
+      const custoTotal = areaTotalM2 * pricePerM2;
+      const vendaTotal = custoTotal * (1 + profitPct / 100);
+      const lucroTotal = vendaTotal - custoTotal;
+      return {
+        item: idx + 1,
+        nome: p.name,
+        quantidade: p.qty,
+        largura_cm: round2(p.w),
+        altura_cm: round2(p.h),
+        area_unitaria_m2: round4(areaUnitM2),
+        area_total_m2: round4(areaTotalM2),
+        custo_unitario: round2(custoTotal / p.qty),
+        custo_total: round2(custoTotal),
+        venda_unitaria: round2(vendaTotal / p.qty),
+        venda_total: round2(vendaTotal),
+        lucro_total: round2(lucroTotal)
+      };
+    });
+
+    const ferragens = mcHardware.map((h, idx) => {
+      const custoUnit = h.cost != null ? h.cost : h.price;
+      const vendaUnit = (h.price > custoUnit) ? h.price : custoUnit * (1 + profitPct / 100);
+      const custoTotal = h.qty * custoUnit;
+      const vendaTotal = h.qty * vendaUnit;
+      return {
+        item: idx + 1,
+        nome: h.name,
+        quantidade: h.qty,
+        custo_unitario: round2(custoUnit),
+        custo_total: round2(custoTotal),
+        venda_unitaria: round2(vendaUnit),
+        venda_total: round2(vendaTotal),
+        lucro_total: round2(vendaTotal - custoTotal)
+      };
+    });
+
+    const hwCostTotal = ferragens.reduce((s, h) => s + h.custo_total, 0);
+    const hwSaleTotal = ferragens.reduce((s, h) => s + h.venda_total, 0);
+    const prodCost = matCostActive + hwCostTotal;
+    const salePrice = matCostActive * (1 + profitPct / 100) + hwSaleTotal;
+    const profitVal = salePrice - prodCost;
+    const totalAreaPecasM2 = pecas.reduce((s, p) => s + p.area_total_m2, 0);
+    const totalQtyPecas = pecas.reduce((s, p) => s + p.quantidade, 0);
+
+    const canvas = $('maxcutCanvas');
+    const imagemBase64 = canvas ? canvas.toDataURL('image/png') : null;
+
+    const payload = {
+      schema: 'sombr.erp.v1',
+      exportado_em: new Date().toISOString(),
+      projeto: {
+        alto_falante: $('presetSelect')?.selectedOptions[0]?.text || 'Serviço Avulso',
+        tipo_caixa: uiState.lastCalc ? uiState.lastCalc.cfg.boxType : null,
+        volume_liquido_l: uiState.lastCalc ? round2(uiState.lastCalc.cfg.vb) : null,
+        sintonia_fb_hz: uiState.lastCalc ? round2(uiState.lastCalc.cfg.fb) : null
+      },
+      chapa: {
+        material: matObj.name,
+        espessura_mm: matObj.thick,
+        largura_cm: sheetW,
+        altura_cm: sheetH,
+        area_chapa_m2: round4(sheetAreaM2),
+        serra_mm: kerfMm,
+        modo_cobranca: billMode,
+        preco_chapa: round2(sheetPrice),
+        preco_m2: round2(pricePerM2),
+        margem_lucro_pct: round2(profitPct)
+      },
+      resumo_otimizacao: {
+        chapas_necessarias: mc.sheetCount,
+        aproveitamento_pct: round2(mc.efficiencyPct),
+        sobra_pct: round2(mc.wastePct),
+        area_total_pecas_m2: round4(totalAreaPecasM2),
+        quantidade_total_pecas: totalQtyPecas,
+        custo_material: round2(matCostActive),
+        custo_ferragens: round2(hwCostTotal),
+        custo_total_producao: round2(prodCost),
+        valor_venda_total: round2(salePrice),
+        lucro_liquido: round2(profitVal)
+      },
+      pecas,
+      ferragens,
+      mapa_chapa: {
+        imagem_png_base64: imagemBase64,
+        chapas: mc.sheets.map((s, si) => ({
+          chapa: si + 1,
+          pecas_posicionadas: s.placed.map(p => ({
+            nome: p.name,
+            x_cm: round2(p.x),
+            y_cm: round2(p.y),
+            largura_cm: round2(p.w),
+            altura_cm: round2(p.h),
+            rotacionada: !!p.rot
+          }))
+        }))
+      }
+    };
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = getSuggestedFileName('json', 'SomBR_ERP');
+    a.click();
+    showToast('Exportação ERP (.json + imagem da chapa) gerada!');
+  });
+}
+
 function updateMaxCutUI() {
   const sheetW = parseFloat($('mcSheetW').value) || 275;
   const sheetH = parseFloat($('mcSheetH').value) || 185;
