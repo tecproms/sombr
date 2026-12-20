@@ -847,11 +847,6 @@ function applySelectedMaterial() {
   if (m) {
     $('mcSheetW').value = m.w;
     $('mcSheetH').value = m.h;
-    $('mcPrice').value = m.cost;
-    if ($('mcProfitPct') && m.cost > 0) {
-      $('mcProfitPct').value = Math.max(0, Math.round(((m.sale - m.cost) / m.cost) * 100));
-    }
-    if ($('mcBillMode')) $('mcBillMode').value = m.billMode;
     updateMaxCutUI();
   }
 }
