@@ -712,22 +712,15 @@ window.addEventListener('keydown', e => {
 // GERENCIADOR DE MATERIAIS (PERSISTENTE) + PLANO DE CORTE INDEPENDENTE
 // ============================================================================
 const DEFAULT_MATERIALS = [
-  { id: 'mdf15', name: 'MDF 15mm Cru', thick: 15, w: 275, h: 185, cost: 260, sale: 420, billMode: 'm2' },
-  { id: 'mdf18', name: 'MDF 18mm Cru', thick: 18, w: 275, h: 185, cost: 310, sale: 490, billMode: 'm2' },
-  { id: 'mdf15br', name: 'MDF 15mm Branco TX', thick: 15, w: 275, h: 185, cost: 340, sale: 540, billMode: 'm2' },
-  { id: 'comp15', name: 'Compensado Naval 15mm', thick: 15, w: 220, h: 160, cost: 290, sale: 460, billMode: 'sheet' }
+  { id: 'mdf15', name: 'MDF 15mm', thick: 15, w: 275, h: 185, cost: 260, sale: 420, billMode: 'm2' },
+  { id: 'mdf18', name: 'MDF 18mm', thick: 18, w: 275, h: 185, cost: 310, sale: 490, billMode: 'm2' },
+  { id: 'mdf20', name: 'MDF 20mm', thick: 20, w: 275, h: 185, cost: 360, sale: 560, billMode: 'm2' },
+  { id: 'mdf25', name: 'MDF 25mm', thick: 25, w: 275, h: 185, cost: 430, sale: 670, billMode: 'm2' }
 ];
 
-let materialsCatalog = (() => {
-  try {
-    const saved = localStorage.getItem('sombr_materials_v2');
-    return saved ? JSON.parse(saved) : [...DEFAULT_MATERIALS];
-  } catch { return [...DEFAULT_MATERIALS]; }
-})();
+let materialsCatalog = [...DEFAULT_MATERIALS];
 
-function saveMaterials() {
-  try { localStorage.setItem('sombr_materials_v2', JSON.stringify(materialsCatalog)); } catch {}
-}
+function saveMaterials() {}
 
 let editingMaterialId = null;
 
@@ -735,20 +728,18 @@ function renderMaterialsUI() {
   const sel = $('mcSheetPreset');
   const prevVal = sel ? sel.value : '';
   if (sel) {
-    sel.innerHTML = materialsCatalog.map(m => {
-      const m2 = ((m.w * m.h) / 10000);
-      const saleM2 = m2 > 0 ? m.sale / m2 : 0;
-      return `<option value="${m.id}">${m.name} (${m.w}×${m.h} cm — Venda R$ ${fmt(saleM2, 2)}/m²)</option>`;
-    }).join('') + '<option value="custom">Personalizada</option>';
+    sel.innerHTML = materialsCatalog.map(m =>
+      `<option value="${m.id}">${m.name}</option>`
+    ).join('');
     if (prevVal && materialsCatalog.some(m => m.id === prevVal)) sel.value = prevVal;
   }
 
-  // Also populate #woodThick in Projeto Acústico with registered sheets
+  // Also populate #woodThick in Projeto Acústico with MDF thicknesses
   const wSel = $('woodThick');
   if (wSel) {
     const prevMatId = wSel.selectedOptions[0]?.dataset?.matId || '';
     wSel.innerHTML = materialsCatalog.map(m =>
-      `<option value="${m.thick}" data-mat-id="${m.id}">${m.name} (${m.thick}mm)</option>`
+      `<option value="${m.thick}" data-mat-id="${m.id}">${m.name}</option>`
     ).join('');
     if (prevMatId) {
       const opt = Array.from(wSel.options).find(o => o.dataset.matId === prevMatId);
