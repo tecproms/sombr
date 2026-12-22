@@ -444,6 +444,7 @@ class BobBuilder {
     this.selectedId = null;
     this.dragMode = null; // 'move' | 'resize-r' | 'resize-l' | 'resize-t' | 'resize-b' | 'resize-br'
     this.dragStart = null;
+    this.snapNodes = []; // active magnetic snap indicators ('nó' / 'borda')
     this.lastView = null;
     this.nextId = 1;
     this.state = {
@@ -710,6 +711,7 @@ class BobBuilder {
         sel.y = this.snap(o.y + (o.h - newH));
         sel.h = newH;
       }
+      this._applyMagneticSnap(sel, this.dragMode);
       this.render();
       this.onChange();
     });
@@ -717,6 +719,10 @@ class BobBuilder {
     window.addEventListener('mouseup', () => {
       this.dragMode = null;
       this.dragStart = null;
+      if (this.snapNodes.length) {
+        this.snapNodes = [];
+        this.render();
+      }
     });
 
     window.addEventListener('keydown', (e) => {
@@ -894,11 +900,104 @@ class BobBuilder {
     ctx.restore();
     ctx.restore();
 
+    // Draw CorelDRAW-style 'nó' magnetic snap indicators
+    if (this.snapNodes && this.snapNodes.length) {
+      this.snapNodes.forEach(sn => {
+        const sp = this.toScreen(sn.wx, sn.wy, v);
+        ctx.save();
+        // Subtle dashed alignment cross
+        ctx.strokeStyle = 'rgba(2,132,199,0.45)';
+        ctx.setLineDash([3, 3]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(sp.sx - 18, sp.sy); ctx.lineTo(sp.sx + 18, sp.sy);
+        ctx.moveTo(sp.sx, sp.sy - 18); ctx.lineTo(sp.sx, sp.sy + 18);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Crisp node square
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(sp.sx - 4, sp.sy - 4, 8, 8);
+        ctx.strokeRect(sp.sx - 4, sp.sy - 4, 8, 8);
+
+        // Blue 'nó' label just like CorelDRAW
+        ctx.fillStyle = '#1d4ed8';
+        ctx.font = 'bold 11px "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(sn.label || 'nó', sp.sx + 7, sp.sy - 5);
+        ctx.restore();
+      });
+    }
+
     // Footer tip
     ctx.fillStyle = '#475569';
     ctx.font = '10px "Segoe UI", sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`MDF ${(this.state.woodCm * 10).toFixed(0)}mm · Prof: ${this.state.depthCm.toFixed(1)} cm · Clique em qualquer peça para mover, redimensionar nas alças azuis ou editar medidas`, 10, H - 8);
+    ctx.fillText(`MDF ${(this.state.woodCm * 10).toFixed(0)}mm · Prof: ${this.state.depthCm.toFixed(1)} cm · Encaixe magnético ("nó") ativo nas quinas e bordas`, 10, H - 8);
+  }
+
+  _applyMagneticSnap(sel, mode) {
+    this.snapNodes = [];
+    const others = this.state.objects.filter(o => o.id !== sel.id);
+    if (!others.length) return;
+    const tol = 1.2; // cm magnetic snap radius
+
+    let bestDx = null, snapX = null;
+    let bestDy = null, snapY = null;
+
+    const tryX = (val, target) => {
+      const d = target - val;
+      if (Math.abs(d) <= tol && (bestDx === null || Math.abs(d) < Math.abs(bestDx))) {
+        bestDx = d;
+        snapX = target;
+      }
+    };
+    const tryY = (val, target) => {
+      const d = target - val;
+      if (Math.abs(d) <= tol && (bestDy === null || Math.abs(d) < Math.abs(bestDy))) {
+        bestDy = d;
+        snapY = target;
+      }
+    };
+
+    others.forEach(o => {
+      const xs = [o.x, o.x + o.w];
+      const ys = [o.y, o.y + o.h];
+      if (mode === 'move') {
+        xs.forEach(tx => { tryX(sel.x, tx); tryX(sel.x + sel.w, tx); });
+        ys.forEach(ty => { tryY(sel.y, ty); tryY(sel.y + sel.h, ty); });
+      } else if (mode === 'resize-r' || mode === 'resize-br') {
+        xs.forEach(tx => tryX(sel.x + sel.w, tx));
+      } else if (mode === 'resize-l') {
+        xs.forEach(tx => tryX(sel.x, tx));
+      }
+      if (mode === 'resize-t') {
+        ys.forEach(ty => tryY(sel.y + sel.h, ty));
+      } else if (mode === 'resize-b' || mode === 'resize-br') {
+        ys.forEach(ty => tryY(sel.y, ty));
+      }
+    });
+
+    if (bestDx !== null) {
+      if (mode === 'move') sel.x += bestDx;
+      else if (mode === 'resize-r' || mode === 'resize-br') sel.w = Math.max(0.5, sel.w + bestDx);
+      else if (mode === 'resize-l') { sel.x += bestDx; sel.w = Math.max(0.5, sel.w - bestDx); }
+    }
+    if (bestDy !== null) {
+      if (mode === 'move') sel.y += bestDy;
+      else if (mode === 'resize-t') sel.h = Math.max(0.5, sel.h + bestDy);
+      else if (mode === 'resize-b' || mode === 'resize-br') { sel.y += bestDy; sel.h = Math.max(0.5, sel.h - bestDy); }
+    }
+
+    if (snapX !== null && snapY !== null) {
+      this.snapNodes.push({ wx: snapX, wy: snapY, label: 'nó' });
+    } else if (snapX !== null) {
+      this.snapNodes.push({ wx: snapX, wy: sel.y + sel.h, label: 'nó' });
+    } else if (snapY !== null) {
+      this.snapNodes.push({ wx: sel.x, wy: snapY, label: 'nó' });
+    }
   }
 }
 
