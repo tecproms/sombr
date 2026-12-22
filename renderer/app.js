@@ -864,10 +864,12 @@ let mcHardware = [];
 function switchModule(mod) {
   $('segMainModule').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.mod === mod));
   $('mod-acustica').classList.toggle('hidden', mod !== 'acustica');
+  if ($('mod-bob')) $('mod-bob').classList.toggle('hidden', mod !== 'bob');
   $('mod-maxcut').classList.toggle('hidden', mod !== 'maxcut');
   if ($('mod-materiais')) $('mod-materiais').classList.toggle('hidden', mod !== 'materiais');
   requestAnimationFrame(() => {
     if (mod === 'acustica') { drawChart(); cad2d.render(); }
+    else if (mod === 'bob') { if (typeof updateBobUI === 'function') updateBobUI(); }
     else if (mod === 'maxcut') { updateMaxCutUI(); }
     else { renderMaterialsUI(); updateMatPreview(); }
   });
@@ -1305,4 +1307,206 @@ if (window.elisaDesktop) {
       if (res && res.ok) loadProjectFromOS(res);
     });
   }
+}
+
+// ============================================================================
+// MÓDULO 3: CONSTRUTOR BOB / TRIO (CONTROLES & INTEGRAÇÃO COM PLANO DE CORTE)
+// ============================================================================
+const bobBuilder = ($('bobCanvas') && typeof BobBuilder !== 'undefined')
+  ? new BobBuilder($('bobCanvas'), () => renderBobCutTableAndFloors())
+  : null;
+
+function syncBobInputsFromState() {
+  if (!bobBuilder) return;
+  const s = bobBuilder.state;
+  if ($('bobW')) $('bobW').value = s.boxW;
+  if ($('bobH')) $('bobH').value = s.boxH;
+  if ($('bobD')) $('bobD').value = s.boxD;
+  if ($('bobWood')) $('bobWood').value = Math.round(s.woodCm * 10);
+  if ($('bobJoint')) $('bobJoint').value = s.boxJoint;
+  if ($('bobRoundHalf')) $('bobRoundHalf').checked = !!s.roundHalf;
+}
+
+function renderBobCutTableAndFloors() {
+  if (!bobBuilder) return;
+  const res = bobBuilder.computeCutList();
+  if ($('bobSummary')) {
+    $('bobSummary').textContent = `Área MDF: ${fmt(res.totalAreaM2, 2)} m² · ${res.list.reduce((a, p) => a + p.qty, 0)} peças`;
+  }
+  if ($('bobCutBody')) {
+    $('bobCutBody').innerHTML = res.list.map(p => {
+      const aM2 = (p.w * p.h * p.qty) / 10000;
+      return `
+        <tr>
+          <td style="font-family:sans-serif;font-weight:600;">${p.name}</td>
+          <td class="text-center">${p.qty}</td>
+          <td class="text-right">${fmt(p.w, 1)} cm</td>
+          <td class="text-right">${fmt(p.h, 1)} cm</td>
+          <td class="text-right" style="color:var(--cyan);">${fmt(aM2, 3)} m²</td>
+        </tr>`;
+    }).join('');
+  }
+  if ($('bobFloorsList')) {
+    $('bobFloorsList').innerHTML = bobBuilder.state.floors.map((fl, fi) => `
+      <div style="background:#080e18;border:1px solid var(--border);border-radius:6px;padding:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <input type="text" value="${fl.name}" onchange="bobUpdateFloor(${fi}, 'name', this.value)" style="font-weight:700;font-size:11px;padding:2px 6px;width:72%;" />
+          ${bobBuilder.state.floors.length > 1
+            ? `<button class="btn" style="padding:1px 6px;font-size:10px;" onclick="bobRemoveFloor(${fi})" title="Remover andar">✕</button>`
+            : '<span style="font-size:10px;color:var(--muted);">Base</span>'}
+        </div>
+        <div class="grid-3" style="margin-bottom:6px;">
+          <div class="field"><label>Alt Int (cm)</label><input type="number" step="0.5" value="${fl.hInt}" onchange="bobUpdateFloor(${fi}, 'hInt', parseFloat(this.value)||15)" class="mono" /></div>
+          <div class="field"><label>Colunas</label>
+            <select onchange="bobUpdateFloor(${fi}, 'cols', parseInt(this.value)||1)">
+              <option value="1" ${fl.cols === 1 ? 'selected' : ''}>1 Col</option>
+              <option value="2" ${fl.cols === 2 ? 'selected' : ''}>2 Cols</option>
+            </select>
+          </div>
+          <div class="field"><label>Duto L (cm)</label><input type="number" step="0.5" min="0" value="${fl.slotW || 0}" onchange="bobUpdateFloor(${fi}, 'slotW', parseFloat(this.value)||0)" class="mono" /></div>
+        </div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="bobAddNiche(${fi}, 'round')">+ Falante</button>
+          <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="bobAddNiche(${fi}, 'oval69')">+ 6×9"</button>
+          <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="bobAddNiche(${fi}, 'corneta')">+ Corneta</button>
+          <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="bobAddNiche(${fi}, 'tweeter')">+ Tweeter</button>
+          <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="bobAddNiche(${fi}, 'player')">+ Player</button>
+          <button class="btn" style="padding:2px 6px;font-size:10px;color:var(--muted);" onclick="bobClearNiches(${fi})">Limpar</button>
+        </div>
+      </div>
+    `).join('');
+  }
+}
+
+function updateBobUI() {
+  if (!bobBuilder) return;
+  bobBuilder.render();
+  renderBobCutTableAndFloors();
+}
+
+window.bobUpdateFloor = (fi, prop, val) => {
+  if (!bobBuilder || !bobBuilder.state.floors[fi]) return;
+  bobBuilder.state.floors[fi][prop] = val;
+  updateBobUI();
+};
+
+window.bobRemoveFloor = (fi) => {
+  if (!bobBuilder || bobBuilder.state.floors.length <= 1) return;
+  bobBuilder.state.floors.splice(fi, 1);
+  updateBobUI();
+};
+
+window.bobAddNiche = (fi, type) => {
+  if (!bobBuilder || !bobBuilder.state.floors[fi]) return;
+  const fl = bobBuilder.state.floors[fi];
+  const presets = {
+    round: { name: 'Falante', sizeCm: 18 },
+    oval69: { name: '6×9"', sizeCm: 22 },
+    corneta: { name: 'Corneta', sizeCm: 14 },
+    tweeter: { name: 'Tweeter', sizeCm: 11 },
+    player: { name: 'Player', sizeCm: 18 }
+  };
+  const info = presets[type] || { name: 'Furo', sizeCm: 14 };
+  const col = fl.cols === 2 ? (fl.niches.length % 2) : 0;
+  fl.niches.push({ col, name: info.name, type, sizeCm: info.sizeCm });
+  updateBobUI();
+};
+
+window.bobClearNiches = (fi) => {
+  if (!bobBuilder || !bobBuilder.state.floors[fi]) return;
+  bobBuilder.state.floors[fi].niches = [];
+  updateBobUI();
+};
+
+if (bobBuilder) {
+  ['bobW', 'bobH', 'bobD', 'bobWood', 'bobJoint', 'bobRoundHalf'].forEach(id => {
+    const el = $(id);
+    if (!el) return;
+    const handler = () => {
+      bobBuilder.state.boxW = Math.max(15, parseFloat($('bobW').value) || 46.5);
+      bobBuilder.state.boxH = Math.max(20, parseFloat($('bobH').value) || 75);
+      bobBuilder.state.boxD = Math.max(12, parseFloat($('bobD').value) || 38);
+      bobBuilder.state.woodCm = (parseFloat($('bobWood').value) || 15) / 10;
+      bobBuilder.state.boxJoint = $('bobJoint').value;
+      bobBuilder.state.roundHalf = $('bobRoundHalf').checked;
+      updateBobUI();
+    };
+    el.addEventListener('input', handler);
+    el.addEventListener('change', handler);
+  });
+
+  if ($('btnBobAddFloor')) {
+    $('btnBobAddFloor').addEventListener('click', () => {
+      const idx = bobBuilder.state.floors.length + 1;
+      bobBuilder.state.boxH = Math.round((bobBuilder.state.boxH + 22) * 2) / 2;
+      bobBuilder.state.floors.push({
+        id: 'andar_' + idx,
+        name: `Andar ${idx}`,
+        hInt: 20.0,
+        slotW: 0,
+        slotLen: 0,
+        cols: 1,
+        splitRatio: 0.55,
+        niches: [{ col: 0, name: 'Médio', type: 'round', sizeCm: 15 }]
+      });
+      syncBobInputsFromState();
+      updateBobUI();
+      showToast(`Andar ${idx} adicionado — laterais subiram para ${bobBuilder.state.boxH} cm!`);
+    });
+  }
+
+  if ($('btnBobReset')) {
+    $('btnBobReset').addEventListener('click', () => {
+      bobBuilder.state = BobBuilder.createDefaultBob4Vias();
+      syncBobInputsFromState();
+      updateBobUI();
+      showToast('Modelo Bob 4 Vias restaurado!');
+    });
+  }
+
+  if ($('btnBobFromGrave')) {
+    $('btnBobFromGrave').addEventListener('click', () => {
+      const c = uiState.lastCalc;
+      if (!c) return showToast('Calcule um grave no Projeto Acústico primeiro!');
+      bobBuilder.state.boxW = c.cfg.boxW;
+      bobBuilder.state.boxD = c.dBotExt;
+      bobBuilder.state.woodCm = c.cfg.woodCm;
+      bobBuilder.state.boxJoint = c.cfg.boxJoint || 'sides_over';
+      const graveHInt = Math.max(15, c.cfg.boxH - 2 * c.cfg.woodCm);
+      bobBuilder.state.floors[0].hInt = Math.round(graveHInt * 2) / 2;
+      bobBuilder.state.floors[0].slotW = (c.cfg.boxType !== 'sealed' && c.cfg.portType === 'slot') ? c.cfg.slotW : 0;
+      bobBuilder.state.floors[0].slotLen = Math.min(c.dBotExt - 4, c.portLengthCm || 20);
+      bobBuilder.state.floors[0].niches = [{ col: 0, name: `Grave ${c.cfg.diam}"`, type: 'round', sizeCm: c.cfg.diam * 2.54 * 0.91 }];
+      const otherH = bobBuilder.state.floors.slice(1).reduce((s, f) => s + f.hInt, 0);
+      bobBuilder.state.boxH = Math.round((graveHInt + otherH + (bobBuilder.state.floors.length + 1) * c.cfg.woodCm) * 2) / 2;
+      syncBobInputsFromState();
+      updateBobUI();
+      showToast('Medidas do Grave importadas para o Construtor Bob!');
+    });
+  }
+
+  if ($('btnBobSavePng')) {
+    $('btnBobSavePng').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = $('bobCanvas').toDataURL('image/png');
+      a.download = getSuggestedFileName('png', 'SomBR_Bob_CAD');
+      a.click();
+      showToast('Desenho da Torre Bob salvo (PNG)!');
+    });
+  }
+
+  if ($('btnBobToMaxCut')) {
+    $('btnBobToMaxCut').addEventListener('click', () => {
+      const res = bobBuilder.computeCutList();
+      mcPieces = res.list.map(p => ({ name: p.name, qty: p.qty, w: p.w, h: p.h }));
+      const thickId = `mdf${Math.round(bobBuilder.state.woodCm * 10)}`;
+      if ($('mcSheetPreset') && materialsCatalog.some(m => m.id === thickId)) {
+        $('mcSheetPreset').value = thickId;
+      }
+      switchModule('maxcut');
+      showToast('Todas as peças da Torre Bob enviadas para o Plano de Corte!');
+    });
+  }
+
+  syncBobInputsFromState();
 }

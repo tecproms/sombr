@@ -433,3 +433,414 @@ class Cad2DViewer {
     this.drawDimLine(ctx, x, y + dPx + 16, x + wPx, y + dPx + 16, `${bw.toFixed(2)} cm (Corte Superior)`, 'bottom');
   }
 }
+
+// ============================================================================
+// SomBR — Construtor Modular Bob / Trio (CAD 2D Interativo estilo CorelDRAW)
+// ============================================================================
+class BobBuilder {
+  constructor(canvas, onChange) {
+    this.canvas = canvas;
+    this.onChange = onChange || (() => {});
+    this.dragTarget = null;
+    this.hitZones = [];
+    this.lastGeom = null;
+    this.state = BobBuilder.createDefaultBob4Vias();
+    if (this.canvas) this._bindEvents();
+  }
+
+  static createDefaultBob4Vias() {
+    return {
+      boxW: 46.5,
+      boxH: 75.0,
+      boxD: 38.0,
+      woodCm: 1.5,
+      boxJoint: 'sides_over',
+      roundHalf: true,
+      floors: [
+        {
+          id: 'grave',
+          name: 'Câmara Grave',
+          hInt: 33.0,
+          slotW: 5.0,
+          slotLen: 24.0,
+          cols: 1,
+          splitRatio: 0.60,
+          niches: [
+            { col: 0, name: 'Grave 12"', type: 'round', sizeCm: 28.0 }
+          ]
+        },
+        {
+          id: 'medio_agudo',
+          name: 'Médio / Driver / Tweeter',
+          hInt: 37.5,
+          slotW: 0,
+          slotLen: 0,
+          cols: 2,
+          splitRatio: 0.58,
+          niches: [
+            { col: 0, name: 'Player 1-DIN', type: 'player', sizeCm: 18.0 },
+            { col: 0, name: 'Médio 6"', type: 'round', sizeCm: 15.0 },
+            { col: 1, name: 'Corneta', type: 'corneta', sizeCm: 14.0 },
+            { col: 1, name: 'Tweeter', type: 'tweeter', sizeCm: 11.0 }
+          ]
+        }
+      ]
+    };
+  }
+
+  _bindEvents() {
+    const getPos = (e) => {
+      const r = this.canvas.getBoundingClientRect();
+      return { mx: e.clientX - r.left, my: e.clientY - r.top };
+    };
+
+    this.canvas.addEventListener('mousedown', (e) => {
+      const { mx, my } = getPos(e);
+      for (const z of this.hitZones) {
+        if (mx >= z.x1 && mx <= z.x2 && my >= z.y1 && my <= z.y2) {
+          this.dragTarget = { ...z, startX: mx, startY: my };
+          return;
+        }
+      }
+    });
+
+    this.canvas.addEventListener('mousemove', (e) => {
+      const { mx, my } = getPos(e);
+      if (!this.dragTarget || !this.lastGeom) {
+        let cursor = 'default';
+        for (const z of this.hitZones) {
+          if (mx >= z.x1 && mx <= z.x2 && my >= z.y1 && my <= z.y2) {
+            cursor = z.kind === 'shelf' ? 'ns-resize' : 'ew-resize';
+            break;
+          }
+        }
+        this.canvas.style.cursor = cursor;
+        return;
+      }
+
+      const { scale, wInt } = this.lastGeom;
+      if (this.dragTarget.kind === 'shelf') {
+        const dyCm = (this.dragTarget.startY - my) / scale;
+        const fi = this.dragTarget.floorIdx;
+        const fBot = this.state.floors[fi];
+        const fTop = this.state.floors[fi + 1];
+        if (fBot && fTop) {
+          const totalPair = this.dragTarget.origBotH + this.dragTarget.origTopH;
+          let newBot = Math.max(8, Math.min(totalPair - 8, this.dragTarget.origBotH + dyCm));
+          newBot = Math.round(newBot * 2) / 2;
+          fBot.hInt = newBot;
+          fTop.hInt = Math.round((totalPair - newBot) * 2) / 2;
+          this.render();
+          this.onChange();
+        }
+      } else if (this.dragTarget.kind === 'vdiv') {
+        const dxCm = (mx - this.dragTarget.startX) / scale;
+        const fl = this.state.floors[this.dragTarget.floorIdx];
+        if (fl && wInt > 10) {
+          const usableW = wInt - this.state.woodCm;
+          const origLeft = this.dragTarget.origRatio * usableW;
+          const newLeft = Math.max(8, Math.min(usableW - 8, origLeft + dxCm));
+          fl.splitRatio = Math.max(0.2, Math.min(0.8, newLeft / usableW));
+          this.render();
+          this.onChange();
+        }
+      }
+    });
+
+    const endDrag = () => { this.dragTarget = null; };
+    window.addEventListener('mouseup', endDrag);
+  }
+
+  syncFloorHeights() {
+    const s = this.state;
+    const t = s.woodCm;
+    const numShelves = Math.max(0, s.floors.length - 1);
+    const availH = Math.max(10, s.boxH - 2 * t - numShelves * t);
+    if (s.floors.length === 1) {
+      s.floors[0].hInt = Math.round(availH * 2) / 2;
+      return;
+    }
+    let usedBelow = 0;
+    for (let i = 0; i < s.floors.length - 1; i++) {
+      s.floors[i].hInt = Math.max(6, Math.min(availH - 6 * (s.floors.length - 1 - i), s.floors[i].hInt));
+      usedBelow += s.floors[i].hInt;
+    }
+    const topFloor = s.floors[s.floors.length - 1];
+    topFloor.hInt = Math.max(6, Math.round((availH - usedBelow) * 10) / 10);
+  }
+
+  computeCutList() {
+    this.syncFloorHeights();
+    const s = this.state;
+    const t = s.woodCm;
+    const r = v => s.roundHalf ? Math.round(v * 2) / 2 : Math.round(v * 10) / 10;
+    const wInt = Math.max(4, s.boxW - 2 * t);
+    const hIntTotal = Math.max(4, s.boxH - 2 * t);
+    const dInt = Math.max(4, s.boxD - 2 * t);
+    const sidesOver = s.boxJoint === 'sides_over';
+
+    const list = [];
+    list.push({ name: 'Laterais (Torre)', qty: 2, w: r(s.boxD), h: r(sidesOver ? s.boxH : hIntTotal) });
+    list.push({ name: 'Tampo (Superior)', qty: 1, w: r(sidesOver ? wInt : s.boxW), h: r(s.boxD) });
+    list.push({ name: 'Base (Inferior)', qty: 1, w: r(sidesOver ? wInt : s.boxW), h: r(s.boxD) });
+    list.push({ name: 'Fundo (Traseira)', qty: 1, w: r(wInt), h: r(hIntTotal) });
+
+    // Horizontal shelves between floors
+    if (s.floors.length > 1) {
+      list.push({
+        name: 'Prateleira Divisória (Andares)',
+        qty: s.floors.length - 1,
+        w: r(wInt),
+        h: r(dInt)
+      });
+    }
+
+    // Per-floor baffles, vertical dividers, and slot ports
+    s.floors.forEach((fl, idx) => {
+      const tag = fl.name || `Andar ${idx + 1}`;
+      const slotW = Math.max(0, Number(fl.slotW) || 0);
+      const baffleW = Math.max(4, wInt - slotW);
+      list.push({ name: `Frente — ${tag}`, qty: 1, w: r(baffleW), h: r(fl.hInt) });
+
+      if (slotW > 0) {
+        const slotLen = Math.max(4, Math.min(dInt - 2, Number(fl.slotLen) || 20));
+        list.push({ name: `Duto Régua — ${tag}`, qty: 1, w: r(fl.hInt), h: r(slotLen) });
+      }
+      if (fl.cols === 2) {
+        list.push({ name: `Divisória Vertical — ${tag}`, qty: 1, w: r(dInt), h: r(fl.hInt) });
+      }
+    });
+
+    const totalAreaM2 = list.reduce((sum, p) => sum + (p.w * p.h * p.qty) / 10000, 0);
+    return { list, totalAreaM2, wInt, hIntTotal, dInt };
+  }
+
+  drawDimLine(ctx, x1, y1, x2, y2, text, pos) {
+    ctx.save();
+    ctx.strokeStyle = '#2563eb';
+    ctx.fillStyle = '#1d4ed8';
+    ctx.lineWidth = 1;
+    ctx.font = 'bold 10px "Segoe UI", sans-serif';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    const tick = 4;
+    if (Math.abs(y1 - y2) < 1) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1 - tick); ctx.lineTo(x1, y1 + tick);
+      ctx.moveTo(x2, y2 - tick); ctx.lineTo(x2, y2 + tick);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillText(text, (x1 + x2) / 2, pos === 'top' ? y1 - 5 : y1 + 12);
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(x1 - tick, y1); ctx.lineTo(x1 + tick, y1);
+      ctx.moveTo(x2 - tick, y2); ctx.lineTo(x2 + tick, y2);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(pos === 'left' ? x1 - 7 : x1 + 11, (y1 + y2) / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.fillText(text, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  render() {
+    if (!this.canvas) return;
+    this.syncFloorHeights();
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width === 0) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    this.canvas.width = rect.width * dpr;
+    this.canvas.height = rect.height * dpr;
+    const ctx = this.canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    const W = rect.width, H = rect.height;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    const s = this.state;
+    const t = s.woodCm;
+    const padL = 74, padR = 54, padT = 36, padB = 46;
+    const scale = Math.min((W - padL - padR) / s.boxW, (H - padT - padB) / s.boxH);
+    const wPx = s.boxW * scale;
+    const hPx = s.boxH * scale;
+    const tPx = Math.max(3, t * scale);
+    const x = padL + (W - padL - padR - wPx) / 2;
+    const y = padT + (H - padT - padB - hPx) / 2;
+
+    const wInt = s.boxW - 2 * t;
+    this.lastGeom = { scale, x, y, wPx, hPx, tPx, wInt };
+    this.hitZones = [];
+
+    // Outer MDF shell
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x, y, wPx, hPx);
+
+    if (s.boxJoint === 'sides_over') {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(x, y, tPx, hPx);
+      ctx.strokeRect(x, y, tPx, hPx);
+      ctx.fillRect(x + wPx - tPx, y, tPx, hPx);
+      ctx.strokeRect(x + wPx - tPx, y, tPx, hPx);
+
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(x + tPx, y, wPx - 2 * tPx, tPx);
+      ctx.strokeRect(x + tPx, y, wPx - 2 * tPx, tPx);
+      ctx.fillRect(x + tPx, y + hPx - tPx, wPx - 2 * tPx, tPx);
+      ctx.strokeRect(x + tPx, y + hPx - tPx, wPx - 2 * tPx, tPx);
+    } else {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(x, y, wPx, tPx);
+      ctx.strokeRect(x, y, wPx, tPx);
+      ctx.fillRect(x, y + hPx - tPx, wPx, tPx);
+      ctx.strokeRect(x, y + hPx - tPx, wPx, tPx);
+
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(x, y + tPx, tPx, hPx - 2 * tPx);
+      ctx.strokeRect(x, y + tPx, tPx, hPx - 2 * tPx);
+      ctx.fillRect(x + wPx - tPx, y + tPx, tPx, hPx - 2 * tPx);
+      ctx.strokeRect(x + wPx - tPx, y + tPx, tPx, hPx - 2 * tPx);
+    }
+
+    // Draw floors from bottom up
+    let curBottomY = y + hPx - tPx;
+    const innerX = x + tPx;
+    const innerWPx = wPx - 2 * tPx;
+
+    s.floors.forEach((fl, fi) => {
+      const flHPx = fl.hInt * scale;
+      const flTopY = curBottomY - flHPx;
+
+      // Floor internal height cota on left
+      this.drawDimLine(ctx, x - 14, flTopY, x - 14, curBottomY, `${fl.hInt.toFixed(1)} cm`, 'left');
+
+      // Slot port on right side of this floor if enabled
+      let usableX = innerX;
+      let usableWPx = innerWPx;
+      if (fl.slotW > 0) {
+        const slotPx = fl.slotW * scale;
+        const divX = innerX + innerWPx - slotPx - tPx;
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(divX, flTopY, tPx, flHPx);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(divX, flTopY, tPx, flHPx);
+        ctx.fillStyle = 'rgba(2,132,199,0.08)';
+        ctx.fillRect(divX + tPx, flTopY, slotPx, flHPx);
+        usableWPx = Math.max(10, divX - innerX);
+        ctx.fillStyle = '#0284c7';
+        ctx.font = 'bold 9px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Duto ${fl.slotW.toFixed(1)}`, divX + tPx + slotPx / 2, flTopY + 13);
+      }
+
+      // Columns inside this floor
+      const colBoxes = [];
+      if (fl.cols === 2) {
+        const ratio = fl.splitRatio || 0.58;
+        const leftWPx = (usableWPx - tPx) * ratio;
+        const vDivX = usableX + leftWPx;
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(vDivX, flTopY, tPx, flHPx);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(vDivX, flTopY, tPx, flHPx);
+
+        // Drag handle for vertical divider
+        this.hitZones.push({
+          kind: 'vdiv', floorIdx: fi, origRatio: ratio,
+          x1: vDivX - 6, x2: vDivX + tPx + 6, y1: flTopY, y2: curBottomY
+        });
+
+        colBoxes.push({ x: usableX, w: leftWPx, y: flTopY, h: flHPx });
+        colBoxes.push({ x: vDivX + tPx, w: usableWPx - leftWPx - tPx, y: flTopY, h: flHPx });
+      } else {
+        colBoxes.push({ x: usableX, w: usableWPx, y: flTopY, h: flHPx });
+      }
+
+      // Draw niches inside each column
+      colBoxes.forEach((cb, ci) => {
+        const colNiches = (fl.niches || []).filter(n => (n.col || 0) === ci);
+        const count = Math.max(1, colNiches.length);
+        colNiches.forEach((n, ni) => {
+          const ny = cb.y + (cb.h / count) * ni;
+          const nh = cb.h / count;
+          const cx = cb.x + cb.w / 2;
+          const cy = ny + nh / 2;
+
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.3;
+          if (n.type === 'round') {
+            const rPx = Math.min((n.sizeCm / 2) * scale, cb.w * 0.43, nh * 0.43);
+            ctx.beginPath(); ctx.arc(cx, cy, rPx, 0, Math.PI * 2); ctx.stroke();
+            ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(cx, cy, rPx * 1.08, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+          } else if (n.type === 'oval69') {
+            const rx = Math.min(11 * scale, cb.w * 0.43);
+            const ry = Math.min(7.5 * scale, nh * 0.42);
+            ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+          } else if (n.type === 'player') {
+            const pw = Math.min(18 * scale, cb.w * 0.84);
+            const ph = Math.min(5.5 * scale, nh * 0.7);
+            ctx.strokeRect(cx - pw / 2, cy - ph / 2, pw, ph);
+          } else if (n.type === 'corneta' || n.type === 'tweeter') {
+            const sz = Math.min((n.sizeCm || 12) * scale, cb.w * 0.78, nh * 0.78);
+            ctx.strokeRect(cx - sz / 2, cy - sz / 2, sz, sz);
+            ctx.beginPath(); ctx.arc(cx, cy, sz * 0.34, 0, Math.PI * 2); ctx.stroke();
+          }
+
+          if (n.type !== 'none') {
+            ctx.fillStyle = '#1d4ed8';
+            ctx.font = 'bold 9px "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(n.name || '', cx, cy + 3);
+          }
+        });
+      });
+
+      // Horizontal shelf above this floor (if not top floor)
+      if (fi < s.floors.length - 1) {
+        const shelfY = flTopY - tPx;
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(innerX, shelfY, innerWPx, tPx);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(innerX, shelfY, innerWPx, tPx);
+
+        // Subtle drag handle indicator in center of shelf
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(innerX + innerWPx / 2 - 14, shelfY + 1, 28, Math.max(2, tPx - 2));
+
+        this.hitZones.push({
+          kind: 'shelf', floorIdx: fi,
+          origBotH: fl.hInt, origTopH: s.floors[fi + 1].hInt,
+          x1: innerX, x2: innerX + innerWPx, y1: shelfY - 6, y2: shelfY + tPx + 6
+        });
+        curBottomY = shelfY;
+      } else {
+        curBottomY = flTopY;
+      }
+    });
+
+    // Outer cotas
+    this.drawDimLine(ctx, x - 38, y, x - 38, y + hPx, `${s.boxH.toFixed(1)} cm (Total)`, 'left');
+    this.drawDimLine(ctx, x, y - 12, x + wPx, y - 12, `${s.boxW.toFixed(1)} cm (Larg. Ext)`, 'top');
+    this.drawDimLine(ctx, x + tPx, y + hPx + 12, x + wPx - tPx, y + hPx + 12, `${wInt.toFixed(1)} cm (Larg. Int)`, 'bottom');
+
+    // Bottom legend
+    ctx.fillStyle = '#475569';
+    ctx.font = '10px "Segoe UI", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`MDF ${(t * 10).toFixed(0)}mm · Arraste as divisórias azuis para ajustar alturas/larguras no desenho`, 12, H - 8);
+  }
+}
+
