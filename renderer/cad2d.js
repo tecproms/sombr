@@ -123,19 +123,35 @@ class Cad2DViewer {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(x, y, wPx, hPx);
 
-    // Tampo (Top) & Base (Bottom) — full width
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(x, y, wPx, tPx);
-    ctx.strokeRect(x, y, wPx, tPx);
-    ctx.fillRect(x, y + hPx - tPx, wPx, tPx);
-    ctx.strokeRect(x, y + hPx - tPx, wPx, tPx);
+    if (cfg.boxJoint === 'sides_over') {
+      // Laterais (Left & Right) — full height (passando por fora)
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(x, y, tPx, hPx);
+      ctx.strokeRect(x, y, tPx, hPx);
+      ctx.fillRect(x + wPx - tPx, y, tPx, hPx);
+      ctx.strokeRect(x + wPx - tPx, y, tPx, hPx);
 
-    // Laterais (Left & Right) — seated INSIDE between Tampo and Base
-    ctx.fillStyle = '#f1f5f9';
-    ctx.fillRect(x, y + tPx, tPx, hPx - 2 * tPx);
-    ctx.strokeRect(x, y + tPx, tPx, hPx - 2 * tPx);
-    ctx.fillRect(x + wPx - tPx, y + tPx, tPx, hPx - 2 * tPx);
-    ctx.strokeRect(x + wPx - tPx, y + tPx, tPx, hPx - 2 * tPx);
+      // Tampo (Top) & Base (Bottom) — seated INSIDE between Laterais (por dentro)
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(x + tPx, y, wPx - 2 * tPx, tPx);
+      ctx.strokeRect(x + tPx, y, wPx - 2 * tPx, tPx);
+      ctx.fillRect(x + tPx, y + hPx - tPx, wPx - 2 * tPx, tPx);
+      ctx.strokeRect(x + tPx, y + hPx - tPx, wPx - 2 * tPx, tPx);
+    } else {
+      // Tampo (Top) & Base (Bottom) — full width (passando por fora)
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(x, y, wPx, tPx);
+      ctx.strokeRect(x, y, wPx, tPx);
+      ctx.fillRect(x, y + hPx - tPx, wPx, tPx);
+      ctx.strokeRect(x, y + hPx - tPx, wPx, tPx);
+
+      // Laterais (Left & Right) — seated INSIDE between Tampo and Base (por dentro)
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(x, y + tPx, tPx, hPx - 2 * tPx);
+      ctx.strokeRect(x, y + tPx, tPx, hPx - 2 * tPx);
+      ctx.fillRect(x + wPx - tPx, y + tPx, tPx, hPx - 2 * tPx);
+      ctx.strokeRect(x + wPx - tPx, y + tPx, tPx, hPx - 2 * tPx);
+    }
 
     // Slot port divider on right side if slot port
     let baffleW = bw - 2 * t;
