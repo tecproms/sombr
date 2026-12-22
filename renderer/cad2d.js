@@ -193,8 +193,9 @@ class Cad2DViewer {
       ? Math.min((15.0 / 2) * scale, (innerHPx / Math.max(1, cfg.qty)) * 0.42)
       : rx;
 
+    const gapCm = Number.isFinite(cfg.spkGapCm) ? Math.max(0, cfg.spkGapCm) : 8;
     const gapPx = (isVerticalStack && cfg.qty === 2)
-      ? Math.min(8 * scale, Math.max(4, innerHPx - 4 * ry))
+      ? Math.min(gapCm * scale, Math.max(0, innerHPx - 4 * ry))
       : 0;
 
     for (let i = 0; i < cfg.qty; i++) {

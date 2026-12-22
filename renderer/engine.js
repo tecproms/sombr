@@ -25,7 +25,7 @@ const PRESETS = {
   },
   hurricane_cm69_par: {
     name: 'Hurricane CM 69 6×9" (Par 180W RMS — 1 Câmara)',
-    qty: 2, is6x9: true, boxH: 52, boxW: 32,
+    qty: 2, is6x9: true, boxH: 55, boxW: 32, boxJoint: 'sides_over', spkGapCm: 8,
     diam: 7.5, fs: 75.0, vas: 14.0, qts: 0.78, qes: 0.88, qms: 6.8,
     xmax: 3.5, sd: 215, re: 3.6, sens: 90.0, disp: 0.9, power: 180, vb: 24, fb: 65
   },
@@ -304,18 +304,21 @@ function computeAcousticProject(cfg) {
   }
 
   const cutList = [];
+  const sidesOver = cfg.boxJoint === 'sides_over';
   const backSlopeInt = cfg.boxShape === 'trap' ? Math.sqrt(hInt ** 2 + (dBotExt - dTopExt) ** 2) : hInt;
   const slotOpenW = (!isSealed && cfg.portType === 'slot') ? (cfg.slotW * cfg.slotQty) : 0;
   const baffleW = Math.max(4, wInt - slotOpenW);
+  const topBotW = sidesOver ? wInt : cfg.boxW;
+  const sideH = sidesOver ? cfg.boxH : hInt;
   cutList.push({ name: 'Frente (Baffle)', qty: 1, w: baffleW, h: hInt });
   cutList.push({ name: 'Fundo (Traseira)', qty: 1, w: wInt, h: backSlopeInt });
-  cutList.push({ name: 'Tampo (Superior)', qty: 1, w: cfg.boxW, h: dTopExt });
-  cutList.push({ name: 'Base (Inferior)', qty: 1, w: cfg.boxW, h: dBotExt });
+  cutList.push({ name: 'Tampo (Superior)', qty: 1, w: topBotW, h: dTopExt });
+  cutList.push({ name: 'Base (Inferior)', qty: 1, w: topBotW, h: dBotExt });
   cutList.push({
     name: cfg.boxShape === 'trap' ? 'Laterais (Trapezoidais)' : 'Laterais',
     qty: 2,
     w: dBotExt,
-    h: hInt,
+    h: sideH,
     extra: cfg.boxShape === 'trap' ? `Sup: ${dTopExt.toFixed(1)} cm` : ''
   });
 

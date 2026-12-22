@@ -57,6 +57,8 @@ function readConfig() {
     cabinFreq: 60,
     cabinMax: 12,
     boxShape: $('boxShape').value,
+    boxJoint: $('boxJoint') ? $('boxJoint').value : 'top_over',
+    spkGapCm: $('spkGapCm') && $('spkGapCm').value !== '' ? Math.max(0, parseFloat($('spkGapCm').value) || 0) : 8,
     woodCm: (parseFloat($('woodThick').value) || 15) / 10,
     boxW: parseFloat($('boxW').value) || 48,
     boxH: parseFloat($('boxH').value) || 38,
@@ -278,6 +280,8 @@ function loadPreset(key) {
   $('inFb').value = p.fb;
   if (p.boxH && $('boxH')) $('boxH').value = p.boxH;
   if (p.boxW && $('boxW')) $('boxW').value = p.boxW;
+  if ($('boxJoint')) $('boxJoint').value = p.boxJoint || 'top_over';
+  if (p.spkGapCm != null && $('spkGapCm')) $('spkGapCm').value = p.spkGapCm;
   recalc();
 }
 
