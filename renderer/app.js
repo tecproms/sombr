@@ -1636,11 +1636,12 @@ if (bobBuilder) {
         return showToast('Defina primeiro a "Profundidade da Divisória" do Médio-Grave (menor que a caixa)!');
       }
       const medDepth = Math.min(...medWalls.map(w => w.cutDepthCm));
-      const recess = Math.max(0, Math.round((D - medDepth) * 10) / 10);
+      const t = bobBuilder.state.woodCm || 1.5;
+      const recess = Math.max(0, Math.round((D - t - medDepth) * 10) / 10);
       sel.recessCm = recess;
       if ($('cadSelRecess')) $('cadSelRecess').value = recess;
       bobBuilder.render();
-      showToast(`Fundo recuado ${recess.toFixed(1)} cm — encostado no final do Médio (${medDepth.toFixed(1)} cm)!`);
+      showToast(`Fundo recuado ${recess.toFixed(1)} cm — tampando o L do Médio por fora!`);
     });
   }
 
