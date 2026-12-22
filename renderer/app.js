@@ -22,6 +22,7 @@ function readConfig() {
     presetKey: $('presetSelect') ? $('presetSelect').value : 'custom',
     boxType: uiState.boxType,
     portType: uiState.portType,
+    portPos: $('portPos') ? $('portPos').value : 'right',
     freeDim: uiState.freeDim,
     qty: parseInt($('inQty').value) || 1,
     power: parseFloat($('inPower').value) || 1000,
@@ -647,6 +648,7 @@ function applyConfig(cfg) {
     const pBtn = $('segPortType').querySelector(`[data-val="${cfg.portType}"]`);
     if (pBtn) pBtn.click();
   }
+  if ($('portPos')) $('portPos').value = cfg.portPos || 'right';
   $('inQty').value = cfg.qty ?? 1;
   $('inPower').value = cfg.power ?? 350;
   $('inVb').value = cfg.vb ?? 45;
@@ -1303,6 +1305,7 @@ function resetProject() {
 
   // Clear Plano de Corte (peças, ferragens e mapa da chapa)
   if ($('inProjectName')) $('inProjectName').value = '';
+  if ($('portPos')) $('portPos').value = 'right';
   mcPieces = [];
   mcHardware = [];
   updateMaxCutUI();

@@ -129,7 +129,8 @@ function computeAcousticProject(cfg) {
       portLengthCm = Math.max(1, (23562.5 * singleEq * singleEq * cfg.triQty) / (cfg.fb * cfg.fb * vbMain) - kEnd * singleEq);
       portVolL = ((portAreaCm2 + hyp * cfg.woodCm * cfg.triQty) * portLengthCm) / 1000;
     } else if (cfg.portType === 'slot') {
-      const slotHAuto = Math.max(2, cfg.boxH - 2 * cfg.woodCm);
+      const isHorizSlot = cfg.portPos === 'top' || cfg.portPos === 'bottom';
+      const slotHAuto = Math.max(2, (isHorizSlot ? cfg.boxW : cfg.boxH) - 2 * cfg.woodCm);
       cfg.slotH = slotHAuto;
       const singleArea = cfg.slotW * slotHAuto;
       portAreaCm2 = singleArea * cfg.slotQty;
@@ -311,11 +312,14 @@ function computeAcousticProject(cfg) {
   const cutList = [];
   const sidesOver = cfg.boxJoint === 'sides_over';
   const backSlopeInt = cfg.boxShape === 'trap' ? Math.sqrt(hInt ** 2 + (dBotExt - dTopExt) ** 2) : hInt;
-  const slotOpenW = (!isSealed && cfg.portType === 'slot') ? (cfg.slotW * cfg.slotQty) : 0;
-  const baffleW = Math.max(4, wInt - slotOpenW);
+  const isHorizSlot = cfg.portPos === 'top' || cfg.portPos === 'bottom';
+  const isSideSlot = cfg.portPos === 'side_right' || cfg.portPos === 'side_left';
+  const slotOpen = (!isSealed && cfg.portType === 'slot') ? (cfg.slotW * cfg.slotQty) : 0;
+  const baffleW = (!isHorizSlot && !isSideSlot) ? Math.max(4, wInt - slotOpen) : wInt;
+  const baffleH = isHorizSlot ? Math.max(4, hInt - slotOpen) : hInt;
   const topBotW = sidesOver ? wInt : cfg.boxW;
   const sideH = sidesOver ? cfg.boxH : hInt;
-  cutList.push({ name: 'Frente (Baffle)', qty: 1, w: baffleW, h: hInt });
+  cutList.push({ name: 'Frente (Baffle)', qty: 1, w: baffleW, h: baffleH });
   cutList.push({ name: 'Fundo (Traseira)', qty: 1, w: wInt, h: backSlopeInt });
   cutList.push({ name: 'Tampo (Superior)', qty: 1, w: topBotW, h: dTopExt });
   cutList.push({ name: 'Base (Inferior)', qty: 1, w: topBotW, h: dBotExt });

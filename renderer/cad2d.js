@@ -153,51 +153,138 @@ class Cad2DViewer {
       ctx.strokeRect(x + wPx - tPx, y + tPx, tPx, hPx - 2 * tPx);
     }
 
-    // Slot port divider on right side if slot port
+    // Port position handling (right, left, bottom, top, side_right, side_left)
+    const portPos = cfg.portPos || 'right';
     let baffleW = bw - 2 * t;
+    let baffleH = bh - 2 * t;
     let baffleStartX = x + tPx;
+    let baffleStartY = y + tPx;
+
     if (slotW > 0) {
       const slotPx = slotW * scale;
-      const divX = x + wPx - tPx - slotPx - tPx;
       ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(divX, y + tPx, tPx, hPx - 2 * tPx);
-      ctx.strokeRect(divX, y + tPx, tPx, hPx - 2 * tPx);
-      baffleW = bw - 2 * t - slotW - t;
-      // Top cotas: Baffle + Port
-      this.drawDimLine(ctx, x + tPx, y - 10, divX, y - 10, `${baffleW.toFixed(1)} cm (Baffle)`, 'top');
-      this.drawDimLine(ctx, divX + tPx, y - 10, x + wPx - tPx, y - 10, `${slotW.toFixed(1)} cm`, 'top');
+      ctx.strokeStyle = '#0f172a';
+      if (portPos === 'right') {
+        const divX = x + wPx - tPx - slotPx - tPx;
+        ctx.fillRect(divX, y + tPx, tPx, hPx - 2 * tPx);
+        ctx.strokeRect(divX, y + tPx, tPx, hPx - 2 * tPx);
+        baffleW = bw - 2 * t - slotW - t;
+        this.drawDimLine(ctx, x + tPx, y - 10, divX, y - 10, `${baffleW.toFixed(1)} cm (Baffle)`, 'top');
+        this.drawDimLine(ctx, divX + tPx, y - 10, x + wPx - tPx, y - 10, `${slotW.toFixed(1)} cm`, 'top');
+      } else if (portPos === 'left') {
+        const divX = x + tPx + slotPx;
+        ctx.fillRect(divX, y + tPx, tPx, hPx - 2 * tPx);
+        ctx.strokeRect(divX, y + tPx, tPx, hPx - 2 * tPx);
+        baffleW = bw - 2 * t - slotW - t;
+        baffleStartX = divX + tPx;
+        this.drawDimLine(ctx, x + tPx, y - 10, divX, y - 10, `${slotW.toFixed(1)} cm`, 'top');
+        this.drawDimLine(ctx, divX + tPx, y - 10, x + wPx - tPx, y - 10, `${baffleW.toFixed(1)} cm (Baffle)`, 'top');
+      } else if (portPos === 'bottom') {
+        const divY = y + hPx - tPx - slotPx - tPx;
+        ctx.fillRect(x + tPx, divY, wPx - 2 * tPx, tPx);
+        ctx.strokeRect(x + tPx, divY, wPx - 2 * tPx, tPx);
+        baffleH = bh - 2 * t - slotW - t;
+        this.drawDimLine(ctx, x, y - 10, x + wPx, y - 10, `${bw.toFixed(1)} cm (Vista Frontal)`, 'top');
+        this.drawDimLine(ctx, x + wPx + 8, divY + tPx, x + wPx + 8, y + hPx - tPx, `${slotW.toFixed(1)} cm`, 'right');
+      } else if (portPos === 'top') {
+        const divY = y + tPx + slotPx;
+        ctx.fillRect(x + tPx, divY, wPx - 2 * tPx, tPx);
+        ctx.strokeRect(x + tPx, divY, wPx - 2 * tPx, tPx);
+        baffleH = bh - 2 * t - slotW - t;
+        baffleStartY = divY + tPx;
+        this.drawDimLine(ctx, x, y - 10, x + wPx, y - 10, `${bw.toFixed(1)} cm (Vista Frontal)`, 'top');
+        this.drawDimLine(ctx, x + wPx + 8, y + tPx, x + wPx + 8, divY, `${slotW.toFixed(1)} cm`, 'right');
+      } else {
+        this.drawDimLine(ctx, x, y - 10, x + wPx, y - 10, `${bw.toFixed(1)} cm (Vista Frontal)`, 'top');
+      }
     } else {
       this.drawDimLine(ctx, x, y - 10, x + wPx, y - 10, `${bw.toFixed(1)} cm (Vista Frontal)`, 'top');
     }
 
-    // Triangle ports in corners
-    if (cfg.boxType !== 'sealed' && cfg.portType === 'triangle') {
+    // Lateral port indicator on Front View (for side_right / side_left)
+    if (cfg.boxType !== 'sealed' && (portPos === 'side_right' || portPos === 'side_left')) {
+      ctx.save();
+      ctx.strokeStyle = '#0284c7';
+      ctx.fillStyle = '#0284c7';
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.6;
+      const sideX = portPos === 'side_right' ? (x + wPx) : x;
+      ctx.beginPath();
+      ctx.moveTo(sideX, y + hPx * 0.28);
+      ctx.lineTo(sideX, y + hPx * 0.72);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = 'bold 9.5px "Segoe UI", sans-serif';
+      ctx.textAlign = portPos === 'side_right' ? 'left' : 'right';
+      ctx.fillText(
+        portPos === 'side_right' ? 'Duto Lat. →' : '← Duto Lat.',
+        portPos === 'side_right' ? sideX + 4 : sideX - 4,
+        y + hPx * 0.5
+      );
+      ctx.restore();
+    }
+
+    // Triangle ports in corners (ordered according to portPos)
+    if (cfg.boxType !== 'sealed' && cfg.portType === 'triangle' && portPos !== 'side_right' && portPos !== 'side_left') {
       const ta = Math.min(cfg.triA * scale, wPx * 0.35);
       const tb = Math.min(cfg.triB * scale, hPx * 0.35);
-      const corners = [
-        [[x + tPx, y + tPx], [x + tPx + ta, y + tPx], [x + tPx, y + tPx + tb]],
-        [[x + wPx - tPx, y + tPx], [x + wPx - tPx - ta, y + tPx], [x + wPx - tPx, y + tPx + tb]],
-        [[x + tPx, y + hPx - tPx], [x + tPx + ta, y + hPx - tPx], [x + tPx, y + hPx - tPx - tb]],
-        [[x + wPx - tPx, y + hPx - tPx], [x + wPx - tPx - ta, y + hPx - tPx], [x + wPx - tPx, y + hPx - tPx - tb]]
-      ];
+      const TL = [[x + tPx, y + tPx], [x + tPx + ta, y + tPx], [x + tPx, y + tPx + tb]];
+      const TR = [[x + wPx - tPx, y + tPx], [x + wPx - tPx - ta, y + tPx], [x + wPx - tPx, y + tPx + tb]];
+      const BL = [[x + tPx, y + hPx - tPx], [x + tPx + ta, y + hPx - tPx], [x + tPx, y + hPx - tPx - tb]];
+      const BR = [[x + wPx - tPx, y + hPx - tPx], [x + wPx - tPx - ta, y + hPx - tPx], [x + wPx - tPx, y + hPx - tPx - tb]];
+      let orderedCorners = [TR, BR, TL, BL];
+      if (portPos === 'top') orderedCorners = [TL, TR, BL, BR];
+      else if (portPos === 'bottom') orderedCorners = [BL, BR, TL, TR];
+      else if (portPos === 'left') orderedCorners = [TL, BL, TR, BR];
       ctx.fillStyle = '#e2e8f0';
       ctx.strokeStyle = '#0f172a';
       for (let i = 0; i < Math.min(cfg.triQty, 4); i++) {
         ctx.beginPath();
-        ctx.moveTo(corners[i][0][0], corners[i][0][1]);
-        ctx.lineTo(corners[i][1][0], corners[i][1][1]);
-        ctx.lineTo(corners[i][2][0], corners[i][2][1]);
+        ctx.moveTo(orderedCorners[i][0][0], orderedCorners[i][0][1]);
+        ctx.lineTo(orderedCorners[i][1][0], orderedCorners[i][1][1]);
+        ctx.lineTo(orderedCorners[i][2][0], orderedCorners[i][2][1]);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
       }
     }
 
+    // Round ports on Front View (positioned by portPos)
+    if (cfg.boxType !== 'sealed' && cfg.portType === 'round' && portPos !== 'side_right' && portPos !== 'side_left') {
+      const rPortCm = (cfg.roundDiamIn * 2.54) / 2;
+      const rPortPx = Math.max(4, Math.min(rPortCm * scale, Math.min(wPx, hPx) * 0.16));
+      const rQty = Math.min(cfg.roundQty || 1, 4);
+      const pad = rPortPx + 6;
+      ctx.save();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < rQty; i++) {
+        let pcx = x + wPx - tPx - pad;
+        let pcy = y + tPx + ((hPx - 2 * tPx) / rQty) * (i + 0.5);
+        if (portPos === 'left') {
+          pcx = x + tPx + pad;
+          pcy = y + tPx + ((hPx - 2 * tPx) / rQty) * (i + 0.5);
+        } else if (portPos === 'bottom') {
+          pcx = x + tPx + ((wPx - 2 * tPx) / rQty) * (i + 0.5);
+          pcy = y + hPx - tPx - pad;
+        } else if (portPos === 'top') {
+          pcx = x + tPx + ((wPx - 2 * tPx) / rQty) * (i + 0.5);
+          pcy = y + tPx + pad;
+        }
+        ctx.beginPath();
+        ctx.arc(pcx, pcy, rPortPx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // Speaker cutout(s) — 6x9 oval (22x15 cm) or round, stacked vertically when box is taller than wide or 6x9
     const is6x9 = !!cfg.is6x9 || Math.abs(cfg.diam - 7.5) < 0.05;
     const cutDiamCm = cfg.diam * 2.54 * 0.91;
     const bafflePx = baffleW * scale;
-    const innerHPx = hPx - 2 * tPx;
+    const innerHPx = baffleH * scale;
     const isVerticalStack = cfg.qty > 1 && (bh > bw || is6x9);
 
     const rx = is6x9
@@ -220,9 +307,9 @@ class Cad2DViewer {
         : (baffleStartX + (bafflePx / cfg.qty) * (i + 0.5));
       const cy = isVerticalStack
         ? (cfg.qty === 2
-          ? (y + hPx / 2) + (i === 0 ? -(ry + gapPx / 2) : (ry + gapPx / 2))
-          : (y + tPx + (innerHPx / cfg.qty) * (i + 0.5)))
-        : (y + hPx / 2);
+          ? (baffleStartY + innerHPx / 2) + (i === 0 ? -(ry + gapPx / 2) : (ry + gapPx / 2))
+          : (baffleStartY + (innerHPx / cfg.qty) * (i + 0.5)))
+        : (baffleStartY + innerHPx / 2);
 
       // Dashed outer flange
       ctx.save();
@@ -312,12 +399,15 @@ class Cad2DViewer {
     ctx.fillRect(x + wPx - tPx, y + tPx, tPx, dPx - tPx);
     ctx.strokeRect(x + wPx - tPx, y + tPx, tPx, dPx - tPx);
 
-    // 3. Frente (Baffle) — sits between Left wall and Port opening (leaves slot port OPEN!)
-    const slotPxOpen = slotW > 0 ? (slotW * scale) : 0;
+    // 3. Frente (Baffle) — respects portPos (right, left, top, bottom, side_right, side_left)
+    const portPos = cfg.portPos || 'right';
+    const isVertSlot = slotW > 0 && (portPos === 'right' || portPos === 'left');
+    const slotPxOpen = isVertSlot ? (slotW * scale) : 0;
     const baffleFrontPx = wPx - 2 * tPx - slotPxOpen;
+    const baffleFrontX = (isVertSlot && portPos === 'left') ? (x + tPx + slotPxOpen) : (x + tPx);
     ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(x + tPx, y + dPx - tPx, baffleFrontPx, tPx);
-    ctx.strokeRect(x + tPx, y + dPx - tPx, baffleFrontPx, tPx);
+    ctx.fillRect(baffleFrontX, y + dPx - tPx, baffleFrontPx, tPx);
+    ctx.strokeRect(baffleFrontX, y + dPx - tPx, baffleFrontPx, tPx);
 
     // 45° rear corner reinforcements (only drawn when automatically required by engine)
     const { chamferLegCm, chamferCount } = this.calc;
@@ -345,7 +435,7 @@ class Cad2DViewer {
     // Speaker magnet/cone silhouette on front baffle (bottom edge = front)
     const coneW = Math.min(wPx * 0.35, (cfg.diam * 2.54 * 0.85) * scale);
     const coneD = Math.min(dPx * 0.45, (cfg.diam * 1.1) * scale);
-    const cx = x + (slotW > 0 ? (wPx - slotW * scale) / 2 : wPx / 2);
+    const cx = baffleFrontX + baffleFrontPx / 2;
     const fy = y + dPx - tPx;
     ctx.fillStyle = '#e2e8f0';
     ctx.strokeStyle = '#334155';
@@ -359,15 +449,46 @@ class Cad2DViewer {
     ctx.fill();
     ctx.stroke();
 
-    // Slot Port & L-bend ("Peça L")
-    if (slotW > 0) {
+    // Port rendering in Top Section
+    if (cfg.boxType !== 'sealed' && (portPos === 'side_right' || portPos === 'side_left') && portLengthCm > 0) {
+      // Lateral port exiting through the right or left side wall
+      const pWidthCm = cfg.portType === 'slot' ? (cfg.slotW || 5)
+        : (cfg.portType === 'triangle' ? (cfg.triA || 7) : (cfg.roundDiamIn * 2.54));
+      const pWidthPx = Math.min(pWidthCm * scale, (dPx - 2 * tPx) * 0.45);
+      const maxLenPx = Math.max(8, wPx - 2 * tPx);
+      const overflow = portLengthCm > (bw - 2 * t);
+      const portLenPx = Math.min(portLengthCm * scale, maxLenPx);
+      const py = y + tPx + (dPx - 2 * tPx - pWidthPx) / 2;
+      const isRight = portPos === 'side_right';
+      const px = isRight ? (x + wPx - tPx - portLenPx) : (x + tPx);
+
+      ctx.fillStyle = overflow ? 'rgba(220,38,38,0.14)' : 'rgba(2,132,199,0.14)';
+      ctx.fillRect(px, py, portLenPx, pWidthPx);
+      ctx.strokeStyle = overflow ? '#dc2626' : '#0284c7';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px, py, portLenPx, pWidthPx);
+      // Mark opening on the lateral wall
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(isRight ? (x + wPx - tPx) : x, py, tPx, pWidthPx);
+
+      this.drawDimLine(
+        ctx,
+        px,
+        py - 8,
+        px + portLenPx,
+        py - 8,
+        overflow ? `⚠ ${portLengthCm.toFixed(1)} cm` : `Duto Lat.: ${portLengthCm.toFixed(1)} cm`,
+        'top'
+      );
+    } else if (slotW > 0 && (portPos === 'right' || portPos === 'left')) {
       const slotPx = slotW * scale;
       const dInt = bd - 2 * t;
       const maxStraight = Math.max(4, dInt - slotW);
       const straightCm = Math.min(portLengthCm, maxStraight);
       const bendCm = Math.max(0, portLengthCm - straightCm);
 
-      const wallX = x + wPx - tPx - slotPx - tPx;
+      const isLeft = portPos === 'left';
+      const wallX = isLeft ? (x + tPx + slotPx) : (x + wPx - tPx - slotPx - tPx);
       const straightCutCm = bendCm > 1 ? Math.max(2, straightCm - t) : straightCm;
       const straightCutPx = straightCutCm * scale;
       const totalWithBaffleAndL = straightCutCm + t + (bendCm > 1 ? t : 0);
@@ -378,7 +499,11 @@ class Cad2DViewer {
       ctx.strokeRect(wallX, fy - straightCutPx, tPx, straightCutPx);
 
       // Exact cut dimension on the inside of the straight port wall
-      this.drawDimLine(ctx, wallX - 8, fy - straightCutPx, wallX - 8, fy, `Corte: ${straightCutCm.toFixed(1)} cm`, 'left');
+      if (isLeft) {
+        this.drawDimLine(ctx, wallX + tPx + 8, fy - straightCutPx, wallX + tPx + 8, fy, `Corte: ${straightCutCm.toFixed(1)} cm`, 'right');
+      } else {
+        this.drawDimLine(ctx, wallX - 8, fy - straightCutPx, wallX - 8, fy, `Corte: ${straightCutCm.toFixed(1)} cm`, 'left');
+      }
 
       if (bendCm > 1) {
         const maxBendCm = Math.max(2, bw - 2 * t - slotW - t - 4);
@@ -386,14 +511,15 @@ class Cad2DViewer {
         const bendPx = Math.min(bendCm * scale, wPx - 2 * tPx - slotPx - 20);
         ctx.fillStyle = overflow ? '#fee2e2' : '#f1f5f9';
         ctx.strokeStyle = overflow ? '#dc2626' : '#0f172a';
-        ctx.fillRect(wallX - bendPx, fy - straightCutPx - tPx, bendPx + tPx, tPx);
-        ctx.strokeRect(wallX - bendPx, fy - straightCutPx - tPx, bendPx + tPx, tPx);
+        const bendX = isLeft ? wallX : (wallX - bendPx);
+        ctx.fillRect(bendX, fy - straightCutPx - tPx, bendPx + tPx, tPx);
+        ctx.strokeRect(bendX, fy - straightCutPx - tPx, bendPx + tPx, tPx);
         ctx.fillStyle = overflow ? '#dc2626' : '#2563eb';
         ctx.font = 'bold 10px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(
           overflow ? `⚠ ${bendCm.toFixed(1)} cm (EXCEDEU! Reduza larg. duto)` : `${bendCm.toFixed(1)} cm (Peça L)`,
-          wallX - bendPx / 2,
+          isLeft ? (wallX + tPx + bendPx / 2) : (wallX - bendPx / 2),
           fy - straightCutPx - tPx - 5
         );
       }
@@ -401,28 +527,53 @@ class Cad2DViewer {
       // Total outside dimension (Baffle + Straight piece + L thickness)
       const topOuterY = bendCm > 1 ? (fy - straightCutPx - tPx) : (fy - straightCutPx);
       this.drawDimLine(ctx, x + wPx + 10, topOuterY, x + wPx + 10, y + dPx, `Total: ${totalWithBaffleAndL.toFixed(1)} cm`, 'right');
-    } else if (cfg.boxType !== 'sealed' && cfg.portType === 'triangle' && portLengthCm > 0) {
-      // Draw triangular port channel in top section with length dimension
-      const triW = Math.min((cfg.triA || 10) * scale, (wPx - 2 * tPx) * 0.35);
+    } else if (slotW > 0 && (portPos === 'top' || portPos === 'bottom') && portLengthCm > 0) {
+      // Horizontal slot (top or bottom): dashed projection in top section
       const maxLenPx = Math.max(8, dPx - 2 * tPx);
       const overflow = portLengthCm > (bd - 2 * t);
       const portLenPx = Math.min(portLengthCm * scale, maxLenPx);
-      const rx = x + wPx - tPx;
-      const fy = y + dPx - tPx;
-
-      ctx.fillStyle = overflow ? 'rgba(220,38,38,0.12)' : 'rgba(2,132,199,0.12)';
-      ctx.fillRect(rx - triW, fy - portLenPx, triW, portLenPx);
+      ctx.save();
+      ctx.fillStyle = overflow ? 'rgba(220,38,38,0.10)' : 'rgba(2,132,199,0.10)';
+      ctx.fillRect(x + tPx, fy - portLenPx, wPx - 2 * tPx, portLenPx);
       ctx.strokeStyle = overflow ? '#dc2626' : '#0284c7';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(rx - triW, fy - portLenPx, triW, portLenPx);
-
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(x + tPx, fy - portLenPx, wPx - 2 * tPx, portLenPx);
+      ctx.restore();
       this.drawDimLine(
         ctx,
         x + wPx + 10,
         fy - portLenPx,
         x + wPx + 10,
         fy,
-        overflow ? `⚠ ${portLengthCm.toFixed(1)} cm (EXCEDEU!)` : `Duto Triâng: ${portLengthCm.toFixed(1)} cm`,
+        overflow ? `⚠ ${portLengthCm.toFixed(1)} cm` : `Duto ${portPos === 'top' ? 'Sup.' : 'Inf.'}: ${portLengthCm.toFixed(1)} cm`,
+        'right'
+      );
+    } else if (cfg.boxType !== 'sealed' && (cfg.portType === 'triangle' || cfg.portType === 'round') && portLengthCm > 0) {
+      // Draw triangular or round port channel in top section with length dimension
+      const pWcm = cfg.portType === 'triangle' ? (cfg.triA || 7) : (cfg.roundDiamIn * 2.54);
+      const pWpx = Math.min(pWcm * scale, (wPx - 2 * tPx) * 0.35);
+      const maxLenPx = Math.max(8, dPx - 2 * tPx);
+      const overflow = portLengthCm > (bd - 2 * t);
+      const portLenPx = Math.min(portLengthCm * scale, maxLenPx);
+      let px = x + wPx - tPx - pWpx;
+      if (portPos === 'left') px = x + tPx;
+      else if (portPos === 'top' || portPos === 'bottom') px = x + (wPx - pWpx) / 2;
+
+      ctx.fillStyle = overflow ? 'rgba(220,38,38,0.12)' : 'rgba(2,132,199,0.12)';
+      ctx.fillRect(px, fy - portLenPx, pWpx, portLenPx);
+      ctx.strokeStyle = overflow ? '#dc2626' : '#0284c7';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px, fy - portLenPx, pWpx, portLenPx);
+
+      const labelType = cfg.portType === 'triangle' ? 'Duto Triâng' : 'Duto Circ';
+      this.drawDimLine(
+        ctx,
+        x + wPx + 10,
+        fy - portLenPx,
+        x + wPx + 10,
+        fy,
+        overflow ? `⚠ ${portLengthCm.toFixed(1)} cm (EXCEDEU!)` : `${labelType}: ${portLengthCm.toFixed(1)} cm`,
         'right'
       );
     }
