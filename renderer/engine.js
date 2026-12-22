@@ -23,6 +23,11 @@ const PRESETS = {
     diam: 12, fs: 35.2, vas: 35.4, qts: 0.61, qes: 0.64, qms: 13.95,
     xmax: 8.8, sd: 580, re: 3.3, sens: 93.0, disp: 2.2, power: 400, vb: 22.7, fb: 38
   },
+  hurricane_cm69_par: {
+    name: 'Hurricane CM 69 6×9" (Par 180W RMS — 1 Câmara)',
+    qty: 2, diam: 7.5, fs: 75.0, vas: 14.0, qts: 0.78, qes: 0.88, qms: 6.8,
+    xmax: 3.5, sd: 215, re: 3.6, sens: 90.0, disp: 0.9, power: 180, vb: 24, fb: 65
+  },
   bomber_1000_15: {
     name: 'Bomber 1000 15" (1000W RMS)',
     diam: 15, fs: 38.0, vas: 95.0, qts: 0.52, qes: 0.56, qms: 7.5,

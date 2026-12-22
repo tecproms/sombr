@@ -177,13 +177,26 @@ class Cad2DViewer {
       }
     }
 
-    // Speaker cutout(s)
+    // Speaker cutout(s) — stack vertically when box is taller than wide (um em cima do outro)
     const cutDiamCm = cfg.diam * 2.54 * 0.91;
     const bafflePx = baffleW * scale;
-    const rCut = Math.min((cutDiamCm / 2) * scale, (hPx - 2 * tPx) * 0.44, (bafflePx / cfg.qty) * 0.44);
+    const innerHPx = hPx - 2 * tPx;
+    const isVerticalStack = cfg.qty > 1 && bh > bw;
+    const rCut = isVerticalStack
+      ? Math.min((cutDiamCm / 2) * scale, bafflePx * 0.44, (innerHPx / cfg.qty) * 0.44)
+      : Math.min((cutDiamCm / 2) * scale, innerHPx * 0.44, (bafflePx / cfg.qty) * 0.44);
+    const gapPx = (isVerticalStack && cfg.qty === 2)
+      ? Math.min(8 * scale, Math.max(0, innerHPx - 4 * rCut))
+      : 0;
     for (let i = 0; i < cfg.qty; i++) {
-      const cx = baffleStartX + (bafflePx / cfg.qty) * (i + 0.5);
-      const cy = y + hPx / 2;
+      const cx = isVerticalStack
+        ? (baffleStartX + bafflePx / 2)
+        : (baffleStartX + (bafflePx / cfg.qty) * (i + 0.5));
+      const cy = isVerticalStack
+        ? (cfg.qty === 2
+          ? (y + hPx / 2) + (i === 0 ? -(rCut + gapPx / 2) : (rCut + gapPx / 2))
+          : (y + tPx + (innerHPx / cfg.qty) * (i + 0.5)))
+        : (y + hPx / 2);
 
       // Dashed outer flange
       ctx.save();

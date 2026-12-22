@@ -261,6 +261,7 @@ function drawChart(hoverIdx = -1) {
 function loadPreset(key) {
   const p = PRESETS[key];
   if (!p) return;
+  if ($('inQty')) $('inQty').value = p.qty || 1;
   $('tsDiam').value = p.diam;
   $('tsFs').value = p.fs;
   $('tsVas').value = p.vas;
