@@ -276,6 +276,8 @@ function loadPreset(key) {
   $('inPower').value = p.power;
   $('inVb').value = p.vb;
   $('inFb').value = p.fb;
+  if (p.boxH && $('boxH')) $('boxH').value = p.boxH;
+  if (p.boxW && $('boxW')) $('boxW').value = p.boxW;
   recalc();
 }
 

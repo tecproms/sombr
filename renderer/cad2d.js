@@ -177,24 +177,33 @@ class Cad2DViewer {
       }
     }
 
-    // Speaker cutout(s) — stack vertically when box is taller than wide (um em cima do outro)
+    // Speaker cutout(s) — 6x9 oval (22x15 cm) or round, stacked vertically when box is taller than wide or 6x9
+    const is6x9 = !!cfg.is6x9 || Math.abs(cfg.diam - 7.5) < 0.05;
     const cutDiamCm = cfg.diam * 2.54 * 0.91;
     const bafflePx = baffleW * scale;
     const innerHPx = hPx - 2 * tPx;
-    const isVerticalStack = cfg.qty > 1 && bh > bw;
-    const rCut = isVerticalStack
-      ? Math.min((cutDiamCm / 2) * scale, bafflePx * 0.44, (innerHPx / cfg.qty) * 0.44)
-      : Math.min((cutDiamCm / 2) * scale, innerHPx * 0.44, (bafflePx / cfg.qty) * 0.44);
+    const isVerticalStack = cfg.qty > 1 && (bh > bw || is6x9);
+
+    const rx = is6x9
+      ? Math.min((22.0 / 2) * scale, bafflePx * 0.44)
+      : (isVerticalStack
+        ? Math.min((cutDiamCm / 2) * scale, bafflePx * 0.44, (innerHPx / cfg.qty) * 0.44)
+        : Math.min((cutDiamCm / 2) * scale, innerHPx * 0.44, (bafflePx / cfg.qty) * 0.44));
+    const ry = is6x9
+      ? Math.min((15.0 / 2) * scale, (innerHPx / Math.max(1, cfg.qty)) * 0.42)
+      : rx;
+
     const gapPx = (isVerticalStack && cfg.qty === 2)
-      ? Math.min(8 * scale, Math.max(0, innerHPx - 4 * rCut))
+      ? Math.min(8 * scale, Math.max(4, innerHPx - 4 * ry))
       : 0;
+
     for (let i = 0; i < cfg.qty; i++) {
       const cx = isVerticalStack
         ? (baffleStartX + bafflePx / 2)
         : (baffleStartX + (bafflePx / cfg.qty) * (i + 0.5));
       const cy = isVerticalStack
         ? (cfg.qty === 2
-          ? (y + hPx / 2) + (i === 0 ? -(rCut + gapPx / 2) : (rCut + gapPx / 2))
+          ? (y + hPx / 2) + (i === 0 ? -(ry + gapPx / 2) : (ry + gapPx / 2))
           : (y + tPx + (innerHPx / cfg.qty) * (i + 0.5)))
         : (y + hPx / 2);
 
@@ -204,15 +213,15 @@ class Cad2DViewer {
       ctx.setLineDash([3, 3]);
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(cx, cy, rCut * 1.09, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, rx * 1.09, ry * 1.09, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
-      // Solid cutout circle
+      // Solid cutout (oval for 6x9, circle for round)
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(cx, cy, rCut, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
       ctx.stroke();
 
       // Center crosshair + label
@@ -227,8 +236,27 @@ class Cad2DViewer {
         ctx.fillStyle = '#2563eb';
         ctx.font = 'bold 10px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`Ø ${cutDiamCm.toFixed(1)} cm (Corte)`, cx, cy - 8);
+        ctx.fillText(is6x9 ? '6×9" (22×15 cm)' : `Ø ${cutDiamCm.toFixed(1)} cm (Corte)`, cx, cy - 8);
       }
+    }
+
+    // Show 8 cm gap label between the 2 vertically stacked speakers
+    if (isVerticalStack && cfg.qty === 2 && gapPx > 8) {
+      const midX = baffleStartX + bafflePx / 2;
+      const topEdge = (y + hPx / 2) - gapPx / 2;
+      const botEdge = (y + hPx / 2) + gapPx / 2;
+      ctx.save();
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(midX, topEdge);
+      ctx.lineTo(midX, botEdge);
+      ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.font = 'bold 9px "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`${(gapPx / scale).toFixed(1)} cm`, midX + 5, (topEdge + botEdge) / 2 + 3);
+      ctx.restore();
     }
 
     // Dimension lines (Left: Ext & Int Height, Bottom: Int & Ext Width)

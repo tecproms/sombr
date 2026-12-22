@@ -25,7 +25,8 @@ const PRESETS = {
   },
   hurricane_cm69_par: {
     name: 'Hurricane CM 69 6×9" (Par 180W RMS — 1 Câmara)',
-    qty: 2, diam: 7.5, fs: 75.0, vas: 14.0, qts: 0.78, qes: 0.88, qms: 6.8,
+    qty: 2, is6x9: true, boxH: 52, boxW: 32,
+    diam: 7.5, fs: 75.0, vas: 14.0, qts: 0.78, qes: 0.88, qms: 6.8,
     xmax: 3.5, sd: 215, re: 3.6, sens: 90.0, disp: 0.9, power: 180, vb: 24, fb: 65
   },
   bomber_1000_15: {
