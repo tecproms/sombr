@@ -968,19 +968,7 @@ class BobBuilder {
         ctx.stroke();
       }
 
-      // Label + size + qty
-      const qTag = (o.qty && o.qty > 1) ? ` [${o.qty}×]` : '';
-      const label = o.kind === 'wall'
-        ? `${Math.max(o.w, o.h).toFixed(1)}${qTag}`
-        : `${o.name}${qTag} (${o.w.toFixed(1)}×${o.h.toFixed(1)})`;
-      if (pw > 26 || ph > 26) {
-        ctx.fillStyle = isSel ? '#0369a1' : '#1d4ed8';
-        ctx.font = 'bold 9px "Segoe UI", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(label, p1.sx + pw / 2, p1.sy + ph / 2 + 3);
-      }
-
-      // Selection handles
+      // Selection handles (clean CorelDRAW squares)
       if (isSel) {
         const handles = this._getHandles(o, v);
         handles.forEach(h => {
@@ -994,7 +982,57 @@ class BobBuilder {
       ctx.restore();
     });
 
-    // Overall bounding box dimensions in blue
+    // Helper: CorelDRAW-style clean blue dimension line with extension lines & white text pill
+    const drawCorelCota = (x1, y1, x2, y2, extFrom1, extFrom2, label, isVert) => {
+      ctx.save();
+      ctx.strokeStyle = '#2563eb';
+      ctx.fillStyle = '#1d4ed8';
+      ctx.lineWidth = 1;
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      // Extension lines
+      if (extFrom1) {
+        ctx.beginPath(); ctx.moveTo(extFrom1.x, extFrom1.y); ctx.lineTo(x1, y1); ctx.stroke();
+      }
+      if (extFrom2) {
+        ctx.beginPath(); ctx.moveTo(extFrom2.x, extFrom2.y); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+      // Main dimension line
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      // End ticks
+      const tk = 4;
+      if (!isVert) {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1 - tk); ctx.lineTo(x1, y1 + tk);
+        ctx.moveTo(x2, y2 - tk); ctx.lineTo(x2, y2 + tk);
+        ctx.stroke();
+        const mx = (x1 + x2) / 2;
+        const tw = ctx.measureText(label).width + 8;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(mx - tw / 2, y1 - 7, tw, 14);
+        ctx.fillStyle = '#1d4ed8';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, mx, y1 + 4);
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(x1 - tk, y1); ctx.lineTo(x1 + tk, y1);
+        ctx.moveTo(x2 - tk, y2); ctx.lineTo(x2 + tk, y2);
+        ctx.stroke();
+        const my = (y1 + y2) / 2;
+        const tw = ctx.measureText(label).width + 8;
+        ctx.save();
+        ctx.translate(x1, my);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-tw / 2, -7, tw, 14);
+        ctx.fillStyle = '#1d4ed8';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, 0, 4);
+        ctx.restore();
+      }
+      ctx.restore();
+    };
+
+    // Overall bounding box dimensions in clean CorelDRAW style (Left = Height, Bottom = Width)
     const objs = this.state.objects;
     const bMinX = Math.min(...objs.map(o => o.x));
     const bMaxX = Math.max(...objs.map(o => o.x + o.w));
@@ -1003,23 +1041,23 @@ class BobBuilder {
     const tl = this.toScreen(bMinX, bMaxY, v);
     const br = this.toScreen(bMaxX, bMinY, v);
 
-    ctx.save();
-    ctx.strokeStyle = '#2563eb';
-    ctx.fillStyle = '#1d4ed8';
-    ctx.lineWidth = 1;
-    ctx.font = 'bold 10px "Segoe UI", sans-serif';
-    ctx.textAlign = 'center';
-    // Top total width
-    ctx.beginPath(); ctx.moveTo(tl.sx, tl.sy - 14); ctx.lineTo(br.sx, tl.sy - 14); ctx.stroke();
-    ctx.fillText(`Larg. Total: ${(bMaxX - bMinX).toFixed(1)} cm`, (tl.sx + br.sx) / 2, tl.sy - 19);
-    // Left total height
-    ctx.beginPath(); ctx.moveTo(tl.sx - 16, tl.sy); ctx.lineTo(tl.sx - 16, br.sy); ctx.stroke();
-    ctx.save();
-    ctx.translate(tl.sx - 22, (tl.sy + br.sy) / 2);
-    ctx.rotate(-Math.PI / 2);
-    ctx.fillText(`Alt. Total: ${(bMaxY - bMinY).toFixed(1)} cm`, 0, 0);
-    ctx.restore();
-    ctx.restore();
+    const fmtCm = n => n.toFixed(2).replace('.', ',') + ' cm';
+    drawCorelCota(tl.sx - 34, tl.sy, tl.sx - 34, br.sy, { x: tl.sx - 4, y: tl.sy }, { x: tl.sx - 4, y: br.sy }, fmtCm(bMaxY - bMinY), true);
+    drawCorelCota(tl.sx, br.sy + 26, br.sx, br.sy + 26, { x: tl.sx, y: br.sy + 4 }, { x: br.sx, y: br.sy + 4 }, fmtCm(bMaxX - bMinX), false);
+
+    // Selected piece individual CorelDRAW cotas (exact W and H of the clicked piece!)
+    const sel = this.getSelected();
+    if (sel) {
+      const sp1 = this.toScreen(sel.x, sel.y + sel.h, v);
+      const sp2 = this.toScreen(sel.x + sel.w, sel.y, v);
+      const qTag = (sel.qty && sel.qty > 1) ? ` (${sel.qty}×)` : '';
+      if (sel.w >= sel.h || sel.kind !== 'wall') {
+        drawCorelCota(sp1.sx, sp1.sy - 16, sp2.sx, sp1.sy - 16, { x: sp1.sx, y: sp1.sy - 2 }, { x: sp2.sx, y: sp1.sy - 2 }, fmtCm(sel.w) + qTag, false);
+      }
+      if (sel.h > sel.w || sel.kind !== 'wall') {
+        drawCorelCota(sp2.sx + 18, sp1.sy, sp2.sx + 18, sp2.sy, { x: sp2.sx + 2, y: sp1.sy }, { x: sp2.sx + 2, y: sp2.sy }, fmtCm(sel.h), true);
+      }
+    }
 
     // Draw CorelDRAW-style 'nó' magnetic snap indicators
     if (this.snapNodes && this.snapNodes.length) {
