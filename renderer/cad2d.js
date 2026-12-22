@@ -852,7 +852,7 @@ class BobBuilder {
       const maxStraight = Math.max(4, dInt - cfg.slotW);
       const straightCm = Math.min(portLen, maxStraight);
       const bendCm = Math.max(0, portLen - straightCm);
-      const straightCutCm = bendCm > 1 ? Math.max(2, straightCm - t) : straightCm;
+      const straightCutCm = Math.max(2, straightCm - t - (bendCm > 1 ? t : 0));
       const portName = bendCm > 1 ? 'Duto Régua (Peça Reta)' : 'Duto Régua';
       const bendLenCm = bendCm > 1 ? bendCm : 0;
 
@@ -2047,14 +2047,15 @@ class Bob3DViewer {
       const layer = o.layer || (o.kind === 'wall' ? 'wall' : (o.isMdf ? 'front' : 'cutout'));
 
       if (o.kind === 'wall' && o.isMdf) {
-        const depth = Math.min(D, o.cutDepthCm || D);
-        // Align walls flush to the front face (z = +D/2) going inward
-        const oz = (D - depth / 2) - cz0;
+        const isDuct = Boolean(o.cutDepthCm) || /duto/i.test(o.name || '');
+        const depth = Math.min(isDuct ? (D - t) : D, o.cutDepthCm || D);
+        // Ducts start right behind the front baffle (z = D - t) going inward; outer walls span full D
+        const oz = (isDuct ? (D - t - depth / 2) : (D - depth / 2)) - cz0;
         this._addBoxWithEdges(o.w, o.h, depth, ox, oy, oz, mdfMat);
 
         // If Duto Régua has Peça L (bendLenCm > 0.5), draw the L-bend at the back of the straight piece
         if (o.bendLenCm && o.bendLenCm > 0.5) {
-          const bendZ = (D - depth - t / 2) - cz0;
+          const bendZ = (D - t - depth - t / 2) - cz0;
           const isVertWall = o.h >= o.w;
           if (isVertWall) {
             const dir = ox > 0 ? -1 : 1;
@@ -2080,7 +2081,7 @@ class Bob3DViewer {
         this._addBoxWithEdges(o.w, o.h, t, ox, oy, bz, mdfBackMat);
       } else if (o.kind === 'circle' || o.kind === 'oval') {
         this._addSpeaker3D(ox, oy, frontSurfaceZ, o.w, o.h, o.kind === 'oval');
-      } else if (o.kind === 'radio') {
+      } else if (o.kind === 'radio' || (!o.isMdf && o.kind === 'rect')) {
         this._addRadio3D(ox, oy, frontSurfaceZ, o.w, o.h);
       }
     });

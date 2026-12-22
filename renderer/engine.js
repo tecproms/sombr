@@ -354,11 +354,14 @@ function computeAcousticProject(cfg) {
       const straightTotal = Math.min(portLengthCm, maxStraight);
       const bendLen = Math.max(0, portLengthCm - straightTotal);
       if (bendLen > 1) {
-        const straightCut = Math.max(2, straightTotal - cfg.woodCm);
+        // Desconta espessura da Frente (t) + espessura da Peça L (t)
+        const straightCut = Math.max(2, straightTotal - 2 * cfg.woodCm);
         cutList.push({ name: 'Duto Régua (Peça Reta)', qty: cfg.slotQty, w: cfg.slotH, h: straightCut });
         cutList.push({ name: 'Duto Régua (Peça L)', qty: cfg.slotQty, w: cfg.slotH, h: bendLen });
       } else {
-        cutList.push({ name: 'Duto Régua (Peça Reta)', qty: cfg.slotQty, w: cfg.slotH, h: straightTotal });
+        // Desconta espessura da Frente (t) que já soma no comprimento acústico do duto
+        const straightCut = Math.max(2, straightTotal - cfg.woodCm);
+        cutList.push({ name: 'Duto Régua (Peça Reta)', qty: cfg.slotQty, w: cfg.slotH, h: straightCut });
       }
     }
   }
