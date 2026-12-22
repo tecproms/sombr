@@ -444,6 +444,7 @@ class BobBuilder {
     this.selectedId = null;
     this.selectedIds = new Set();
     this.clipboard = [];
+    this.undoStack = [];
     this.marquee = null;
     this.dragMode = null; // 'move' | 'resize-r' | 'resize-l' | 'resize-t' | 'resize-b' | 'resize-br'
     this.dragStart = null;
@@ -477,7 +478,26 @@ class BobBuilder {
     this.selectedId = this.selectedIds.size ? Array.from(this.selectedIds)[this.selectedIds.size - 1] : null;
   }
 
+  pushUndo() {
+    this.undoStack.push(JSON.stringify(this.state.objects));
+    if (this.undoStack.length > 40) this.undoStack.shift();
+  }
+
+  undo() {
+    if (!this.undoStack.length) return false;
+    try {
+      this.state.objects = JSON.parse(this.undoStack.pop());
+      this.setSelection([]);
+      this.render();
+      this.onChange();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   clearAll() {
+    if (this.state.objects.length) this.pushUndo();
     this.state.objects = [];
     this.setSelection([]);
     this.render();
@@ -497,6 +517,7 @@ class BobBuilder {
   }
 
   addObject(obj) {
+    this.pushUndo();
     const item = {
       id: this.uid(),
       kind: obj.kind || 'wall',
@@ -526,6 +547,7 @@ class BobBuilder {
 
   pasteClipboard(offset = 3) {
     if (!this.clipboard.length) return [];
+    this.pushUndo();
     const created = [];
     this.clipboard.forEach(src => {
       const copy = { ...src, id: this.uid(), x: this.snap(src.x + offset), y: this.snap(src.y + offset) };
@@ -543,6 +565,7 @@ class BobBuilder {
   duplicateSelected() {
     const list = this.getSelectedList();
     if (!list.length) return null;
+    this.pushUndo();
     const created = [];
     list.forEach(sel => {
       const copy = { ...sel, id: this.uid(), x: this.snap(sel.x + 3), y: this.snap(sel.y + 3) };
@@ -558,6 +581,7 @@ class BobBuilder {
   deleteSelected() {
     const list = this.getSelectedList();
     if (!list.length) return;
+    this.pushUndo();
     const delSet = new Set(list.map(o => o.id));
     this.state.objects = this.state.objects.filter(o => !delSet.has(o.id));
     this.setSelection([]);
@@ -789,6 +813,7 @@ class BobBuilder {
       if (sel && this.selectedIds.size <= 1) {
         for (const h of this._getHandles(sel, v)) {
           if (Math.hypot(mx - h.sx, my - h.sy) <= 8) {
+            this.pushUndo();
             this.dragMode = h.mode;
             this.dragStart = { mx, my, orig: { ...sel } };
             return;
@@ -819,6 +844,7 @@ class BobBuilder {
           this.selectedId = hit.id;
         }
         const group = this.getSelectedList();
+        this.pushUndo();
         this.dragMode = 'move';
         this.dragStart = {
           mx, my,
@@ -947,6 +973,10 @@ class BobBuilder {
       if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
 
       const ctrl = e.ctrlKey || e.metaKey;
+      if (ctrl && e.key.toLowerCase() === 'z') {
+        if (this.undo()) e.preventDefault();
+        return;
+      }
       if (ctrl && e.key.toLowerCase() === 'c') {
         if (this.copySelected() > 0) e.preventDefault();
         return;
