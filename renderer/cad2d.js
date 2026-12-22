@@ -1232,13 +1232,8 @@ class BobBuilder {
       }
     });
 
-    // Group identical pieces (same name + w + h)
-    const grouped = [];
-    list.forEach(p => {
-      const existing = grouped.find(g => g.name === p.name && g.w === p.w && g.h === p.h);
-      if (existing) existing.qty += p.qty;
-      else grouped.push({ ...p });
-    });
+    // Keep each MDF piece as its own clickable row so copied/duplicated pieces appear immediately
+    const grouped = list.map(p => ({ ...p }));
 
     // Amadeirado (revestimento externo com medidas totais da caixa)
     const am = s.amadeirado || {};
