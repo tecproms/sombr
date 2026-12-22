@@ -1405,6 +1405,13 @@ function renderBobCutTableAndSel() {
           $('cadSelPol').value = Math.round((sel.w / (2.54 * 0.91)) * 2) / 2;
         }
       }
+      if ($('cadSelDepthWrap')) {
+        const isWall = sel.kind === 'wall';
+        $('cadSelDepthWrap').style.display = isWall ? 'block' : 'none';
+        if (isWall && document.activeElement !== $('cadSelDepth')) {
+          $('cadSelDepth').value = sel.cutDepthCm != null ? sel.cutDepthCm : bobBuilder.state.depthCm;
+        }
+      }
     }
   }
 }
@@ -1550,6 +1557,19 @@ if (bobBuilder) {
     };
     $('cadSelQty').addEventListener('input', qtyHandler);
     $('cadSelQty').addEventListener('change', qtyHandler);
+  }
+
+  if ($('cadSelDepth')) {
+    const depthHandler = () => {
+      const sel = bobBuilder.getSelected();
+      if (!sel || sel.kind !== 'wall') return;
+      const val = parseFloat($('cadSelDepth').value);
+      sel.cutDepthCm = (Number.isFinite(val) && val > 0) ? val : null;
+      bobBuilder.render();
+      renderBobCutTableAndSel();
+    };
+    $('cadSelDepth').addEventListener('input', depthHandler);
+    $('cadSelDepth').addEventListener('change', depthHandler);
   }
 
   if ($('btnCadCenter')) {
