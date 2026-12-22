@@ -682,6 +682,18 @@ class BobBuilder {
 
   addObject(obj) {
     this.pushUndo();
+    let spawnX = obj.x ?? 10;
+    let spawnY = obj.y ?? 10;
+    if (obj.x === 10 && obj.y === 42 && this.state.objects.length > 0) {
+      const mdfObjs = this.state.objects.filter(o => o.isMdf);
+      const ref = mdfObjs.length ? mdfObjs : this.state.objects;
+      const minX = Math.min(...ref.map(o => o.x));
+      const maxX = Math.max(...ref.map(o => o.x + o.w));
+      const minY = Math.min(...ref.map(o => o.y));
+      const maxY = Math.max(...ref.map(o => o.y + o.h));
+      spawnX = (minX + maxX) / 2 - (obj.w ?? 20) / 2;
+      spawnY = (minY + maxY) / 2 - (obj.h ?? 20) / 2;
+    }
     const item = {
       id: this.uid(),
       kind: obj.kind || 'wall',
@@ -689,8 +701,8 @@ class BobBuilder {
       isMdf: obj.isMdf !== undefined ? obj.isMdf : (obj.kind === 'wall'),
       qty: Math.max(1, parseInt(obj.qty) || 1),
       name: obj.name || 'Peça',
-      x: this.snap(obj.x ?? 10),
-      y: this.snap(obj.y ?? 10),
+      x: this.snap(spawnX),
+      y: this.snap(spawnY),
       w: Math.max(0.5, obj.w ?? 20),
       h: Math.max(0.5, obj.h ?? 20),
       cutDepthCm: obj.cutDepthCm || null // null = uses state.depthCm; for front/back panels uses w x h directly
