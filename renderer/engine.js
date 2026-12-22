@@ -2,6 +2,14 @@
 // ELISA Pro — Motor de Engenharia Acústica & Marcenaria
 // ============================================================================
 
+// ============================================================================
+// REGRA DE CADASTRO DE ALTO-FALANTES (PRESETS):
+// - vb: SEMPRE Volume LÍQUIDO (L) recomendado no manual/PDF oficial do fabricante
+//       (já descontando volume do falante `disp` e volume do duto).
+// - fb: SEMPRE Sintonia (Hz) recomendada no manual/PDF oficial do fabricante.
+// - Todos os parâmetros Thiele-Small (fs, vas, qts, qes, qms, xmax, sd, re, sens)
+//   devem seguir a ficha técnica oficial do modelo.
+// ============================================================================
 const PRESETS = {
   fb_450_12: {
     name: 'FB Audio 450W 12" (FBSW 450)',
@@ -16,7 +24,7 @@ const PRESETS = {
   compet_300_8: {
     name: 'Compet 300W RMS 8" (Médio-Grave V6)',
     diam: 8, fs: 82.0, vas: 11.5, qts: 0.48, qes: 0.51, qms: 8.2,
-    xmax: 4.5, sd: 215, re: 3.6, sens: 93.5, disp: 1.5, power: 300, vb: 14, fb: 75
+    xmax: 4.5, sd: 215, re: 3.6, sens: 93.5, disp: 1.5, power: 300, vb: 12, fb: 80
   },
   pioneer_sw3002s4: {
     name: 'Pioneer Slim 400W 12" (TS-SW3002S4)',
@@ -32,12 +40,12 @@ const PRESETS = {
   jbl_flex_10_250: {
     name: 'JBL Flex 10" 250W RMS (10SW19A)',
     diam: 10, fs: 36.0, vas: 37.0, qts: 0.65, qes: 0.72, qms: 6.8,
-    xmax: 7.5, sd: 346, re: 3.6, sens: 87.0, disp: 2.0, power: 250, vb: 32, fb: 38
+    xmax: 7.5, sd: 346, re: 3.6, sens: 87.0, disp: 2.0, power: 250, vb: 30, fb: 38
   },
   bomber_1000_15: {
     name: 'Bomber 1000 15" (1000W RMS)',
     diam: 15, fs: 38.0, vas: 95.0, qts: 0.52, qes: 0.56, qms: 7.5,
-    xmax: 12.0, sd: 855, re: 3.4, sens: 91.5, disp: 4.5, power: 1000, vb: 75, fb: 42
+    xmax: 12.0, sd: 855, re: 3.4, sens: 91.5, disp: 4.5, power: 1000, vb: 70, fb: 42
   },
   mb_450_8: {
     name: 'MB 450 8" (Médio-Grave 450W)',
@@ -57,22 +65,22 @@ const PRESETS = {
   jbl_tornado_15: {
     name: 'JBL Tornado 15" 2200 (15SWT2200)',
     diam: 15, fs: 38.0, vas: 86.0, qts: 0.44, qes: 0.46, qms: 9.8,
-    xmax: 11.5, sd: 855, re: 3.2, sens: 92.0, disp: 4.5, power: 1100, vb: 70, fb: 45
+    xmax: 11.5, sd: 855, re: 3.2, sens: 92.0, disp: 4.5, power: 1100, vb: 67, fb: 48
   },
   jbl_tornado_18: {
     name: 'JBL Tornado 18" 3000 (18SWT3000)',
     diam: 18, fs: 35.0, vas: 165.0, qts: 0.48, qes: 0.50, qms: 11.2,
-    xmax: 12.5, sd: 1210, re: 3.1, sens: 94.0, disp: 6.5, power: 1500, vb: 115, fb: 42
+    xmax: 12.5, sd: 1210, re: 3.1, sens: 94.0, disp: 6.5, power: 1500, vb: 110, fb: 45
   },
   eros_target_15: {
     name: 'Eros Target Bass 3.0K 15"',
     diam: 15, fs: 45.0, vas: 54.0, qts: 0.38, qes: 0.40, qms: 8.5,
-    xmax: 12.0, sd: 840, re: 3.1, sens: 93.5, disp: 5.0, power: 1500, vb: 65, fb: 52
+    xmax: 12.0, sd: 840, re: 3.1, sens: 93.5, disp: 5.0, power: 1500, vb: 62, fb: 55
   },
   eros_sds_18: {
     name: 'Eros SDS 2.7K 18"',
     diam: 18, fs: 37.5, vas: 148.0, qts: 0.42, qes: 0.44, qms: 9.5,
-    xmax: 12.5, sd: 1190, re: 3.2, sens: 95.0, disp: 6.5, power: 1350, vb: 110, fb: 44
+    xmax: 12.5, sd: 1190, re: 3.2, sens: 95.0, disp: 6.5, power: 1350, vb: 105, fb: 48
   },
   bravox_uxp_12: {
     name: 'Bravox UXP 12" 500W (UXP12D2)',
@@ -87,7 +95,7 @@ const PRESETS = {
   triton_shiver_15: {
     name: 'Triton Shiver Bass 3.8 15"',
     diam: 15, fs: 48.0, vas: 48.0, qts: 0.36, qes: 0.38, qms: 8.9,
-    xmax: 13.0, sd: 845, re: 3.0, sens: 94.2, disp: 5.2, power: 1900, vb: 68, fb: 55
+    xmax: 13.0, sd: 845, re: 3.0, sens: 94.2, disp: 5.2, power: 1900, vb: 65, fb: 55
   }
 };
 
