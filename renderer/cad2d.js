@@ -935,6 +935,50 @@ class BobBuilder {
       return;
     }
 
+    // Draw 3D oblique depth projection (top face & right side face, CorelDRAW style)
+    const allObjs = this.state.objects;
+    const oMinX = Math.min(...allObjs.map(o => o.x));
+    const oMaxX = Math.max(...allObjs.map(o => o.x + o.w));
+    const oMinY = Math.min(...allObjs.map(o => o.y));
+    const oMaxY = Math.max(...allObjs.map(o => o.y + o.h));
+    const otl = this.toScreen(oMinX, oMaxY, v);
+    const obr = this.toScreen(oMaxX, oMinY, v);
+    const dPx = this.state.depthCm * v.scale;
+    const pdx = Math.min(85, Math.max(16, dPx * 0.32));
+    const pdy = -Math.min(65, Math.max(12, dPx * 0.24));
+
+    ctx.save();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.2;
+    // Top face (Tampo em perspectiva)
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(otl.sx, otl.sy);
+    ctx.lineTo(otl.sx + pdx, otl.sy + pdy);
+    ctx.lineTo(obr.sx + pdx, otl.sy + pdy);
+    ctx.lineTo(obr.sx, otl.sy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Right side face (Lateral direita em perspectiva)
+    ctx.fillStyle = '#f1f5f9';
+    ctx.beginPath();
+    ctx.moveTo(obr.sx, otl.sy);
+    ctx.lineTo(obr.sx + pdx, otl.sy + pdy);
+    ctx.lineTo(obr.sx + pdx, obr.sy + pdy);
+    ctx.lineTo(obr.sx, obr.sy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Depth label along top-right oblique edge
+    ctx.fillStyle = '#1d4ed8';
+    ctx.font = 'bold 10px "Segoe UI", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Prof: ${this.state.depthCm.toFixed(1).replace('.', ',')} cm`, obr.sx + pdx / 2 + 8, otl.sy + pdy / 2 - 4);
+    ctx.restore();
+
     // Draw all objects in physical Z-order: Fundo (back) -> Paredes -> Frente -> Recortes/Furos
     const zRank = (o) => {
       const layer = o.layer || (o.kind === 'wall' ? 'wall' : (o.isMdf ? 'front' : 'cutout'));
