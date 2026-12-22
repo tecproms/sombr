@@ -1014,22 +1014,48 @@ class BobBuilder {
         }
       }
 
-      // 2. Hit test objects in visual Z-order (top-most first: Cutouts -> Frente -> Paredes -> Fundo)
+      // 2. Hit test objects:
+      //    First, if NOT holding Shift and clicking on an ALREADY-SELECTED piece, keep dragging it!
       const { wx, wy } = this.toWorld(mx, my, v);
       const tol = 6 / v.scale;
-      const zRank = (o) => {
-        const layer = o.layer || (o.kind === 'wall' ? 'wall' : (o.isMdf ? 'front' : 'cutout'));
-        if (layer === 'back') return 0;
-        if (o.kind === 'wall') return 1;
-        if (layer === 'front' || layer === 'both') return 2;
-        return 3;
-      };
-      const hitOrder = [...this.state.objects].sort((a, b) => zRank(b) - zRank(a));
+      const isInside = (o, pad) => (wx >= o.x - pad && wx <= o.x + o.w + pad && wy >= o.y - pad && wy <= o.y + o.h + pad);
       let hit = null;
-      for (const o of hitOrder) {
-        if (wx >= o.x - tol && wx <= o.x + o.w + tol && wy >= o.y - tol && wy <= o.y + o.h + tol) {
-          hit = o;
-          break;
+
+      if (!e.shiftKey && this.selectedIds.size > 0) {
+        const selectedObjs = this.getSelectedList();
+        for (const o of selectedObjs) {
+          if (isInside(o, o.kind === 'wall' ? tol : 2 / v.scale)) {
+            hit = o;
+            break;
+          }
+        }
+      }
+
+      if (!hit) {
+        // Visual Z-order (top-most first: Cutouts -> Frente -> Paredes -> Fundo)
+        const zRank = (o) => {
+          const layer = o.layer || (o.kind === 'wall' ? 'wall' : (o.isMdf ? 'front' : 'cutout'));
+          if (layer === 'back') return 0;
+          if (o.kind === 'wall') return 1;
+          if (layer === 'front' || layer === 'both') return 2;
+          return 3;
+        };
+        const hitOrder = [...this.state.objects].sort((a, b) => zRank(b) - zRank(a));
+        // Pass A: exact hit (thin walls get small 4px pad)
+        for (const o of hitOrder) {
+          if (isInside(o, o.kind === 'wall' ? 4 / v.scale : 0)) {
+            hit = o;
+            break;
+          }
+        }
+        // Pass B: relaxed tolerance fallback
+        if (!hit) {
+          for (const o of hitOrder) {
+            if (isInside(o, tol)) {
+              hit = o;
+              break;
+            }
+          }
         }
       }
 
