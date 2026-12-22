@@ -847,34 +847,42 @@ class BobBuilder {
     let baffleW = bw - 2 * t;
     let baffleH = bh - 2 * t;
     if (cfg.boxType !== 'sealed' && cfg.portType === 'slot' && cfg.slotW > 0) {
-      const portCutDepth = Math.min(bd - 2 * t, calc.portLengthCm || 20);
+      const dInt = bd - 2 * t;
+      const portLen = calc.portLengthCm || 20;
+      const maxStraight = Math.max(4, dInt - cfg.slotW);
+      const straightCm = Math.min(portLen, maxStraight);
+      const bendCm = Math.max(0, portLen - straightCm);
+      const straightCutCm = bendCm > 1 ? Math.max(2, straightCm - t) : straightCm;
+      const portName = bendCm > 1 ? 'Duto Régua (Peça Reta)' : 'Duto Régua';
+      const bendLenCm = bendCm > 1 ? bendCm : 0;
+
       if (portPos === 'right') {
         const divX = bw - t - cfg.slotW - t;
         this.state.objects.push({
-          id: this.uid(), kind: 'wall', isMdf: true, name: 'Duto Régua',
-          x: divX, y: t, w: t, h: bh - 2 * t, cutDepthCm: portCutDepth
+          id: this.uid(), kind: 'wall', isMdf: true, name: portName,
+          x: divX, y: t, w: t, h: bh - 2 * t, cutDepthCm: straightCutCm, bendLenCm
         });
         baffleW = bw - 2 * t - cfg.slotW - t;
       } else if (portPos === 'left') {
         const divX = t + cfg.slotW;
         this.state.objects.push({
-          id: this.uid(), kind: 'wall', isMdf: true, name: 'Duto Régua',
-          x: divX, y: t, w: t, h: bh - 2 * t, cutDepthCm: portCutDepth
+          id: this.uid(), kind: 'wall', isMdf: true, name: portName,
+          x: divX, y: t, w: t, h: bh - 2 * t, cutDepthCm: straightCutCm, bendLenCm
         });
         baffleX0 = divX + t;
         baffleW = bw - 2 * t - cfg.slotW - t;
       } else if (portPos === 'top') {
         const divY = bh - t - cfg.slotW - t;
         this.state.objects.push({
-          id: this.uid(), kind: 'wall', isMdf: true, name: 'Duto Régua',
-          x: t, y: divY, w: bw - 2 * t, h: t, cutDepthCm: portCutDepth
+          id: this.uid(), kind: 'wall', isMdf: true, name: portName,
+          x: t, y: divY, w: bw - 2 * t, h: t, cutDepthCm: straightCutCm, bendLenCm
         });
         baffleH = bh - 2 * t - cfg.slotW - t;
       } else if (portPos === 'bottom') {
         const divY = t + cfg.slotW;
         this.state.objects.push({
-          id: this.uid(), kind: 'wall', isMdf: true, name: 'Duto Régua',
-          x: t, y: divY, w: bw - 2 * t, h: t, cutDepthCm: portCutDepth
+          id: this.uid(), kind: 'wall', isMdf: true, name: portName,
+          x: t, y: divY, w: bw - 2 * t, h: t, cutDepthCm: straightCutCm, bendLenCm
         });
         baffleY0 = divY + t;
         baffleH = bh - 2 * t - cfg.slotW - t;
@@ -1267,6 +1275,9 @@ class BobBuilder {
         const len = Math.max(o.w, o.h);
         const depth = o.cutDepthCm || s.depthCm;
         list.push({ objId: o.id, name: o.name, qty: q, w: r(depth), h: r(len) });
+        if (o.bendLenCm && o.bendLenCm > 0.5) {
+          list.push({ objId: o.id, name: 'Duto Régua (Peça L)', qty: q, w: r(o.bendLenCm), h: r(len) });
+        }
       } else {
         list.push({ objId: o.id, name: o.name, qty: q, w: r(o.w), h: r(o.h) });
       }
