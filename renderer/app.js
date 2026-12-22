@@ -1406,7 +1406,12 @@ if (bobBuilder) {
     $('btnCadAddRect').addEventListener('click', () => {
       const w = Math.max(2, parseFloat($('cadNewW').value) || 18);
       const h = Math.max(2, parseFloat($('cadNewH').value) || 14);
-      bobBuilder.addObject({ kind: 'rect', isMdf: false, name: 'Retângulo', x: 10, y: 42, w, h });
+      bobBuilder.addObject({ kind: 'rect', isMdf: true, name: 'Frente / Peça MDF', x: 10, y: 42, w, h });
+    });
+  }
+  if ($('btnCadAddRadio2Din')) {
+    $('btnCadAddRadio2Din').addEventListener('click', () => {
+      bobBuilder.addObject({ kind: 'rect', isMdf: false, name: 'Rádio 2-DIN', x: 10, y: 42, w: 18.0, h: 10.0 });
     });
   }
   if ($('btnCadAddCircle')) {
