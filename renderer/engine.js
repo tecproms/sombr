@@ -47,7 +47,7 @@ const PRESETS = {
   triton_tr620_12: {
     name: 'Triton TR 620 12" (620W RMS)',
     diam: 12, fs: 58.0, vas: 38.0, qts: 0.46, qes: 0.49, qms: 7.8,
-    xmax: 7.5, sd: 530, re: 5.8, sens: 94.8, disp: 3.2, power: 620, vb: 42, fb: 60
+    xmax: 7.5, sd: 530, re: 5.8, sens: 94.8, disp: 3.2, power: 620, vb: 31.5, fb: 85
   },
   tormento_sbw350: {
     name: 'High Vox / Tormento SBW 350 12"',
