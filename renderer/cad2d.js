@@ -483,6 +483,7 @@ class BobBuilder {
     const item = {
       id: this.uid(),
       kind: obj.kind || 'wall',
+      layer: obj.layer || (obj.kind === 'wall' ? 'wall' : (obj.isMdf ? 'front' : 'cutout')),
       isMdf: obj.isMdf !== undefined ? obj.isMdf : (obj.kind === 'wall'),
       name: obj.name || 'Peça',
       x: this.snap(obj.x ?? 10),
@@ -932,8 +933,17 @@ class BobBuilder {
         ctx.fillRect(p1.sx, p1.sy, pw, ph);
         ctx.strokeRect(p1.sx, p1.sy, pw, ph);
       } else if (o.kind === 'rect') {
-        ctx.fillStyle = o.isMdf ? (isSel ? 'rgba(14,165,233,0.18)' : 'rgba(226,232,240,0.45)') : 'rgba(255,255,255,0.2)';
-        ctx.strokeStyle = isSel ? '#0284c7' : '#0f172a';
+        const layer = o.layer || (o.isMdf ? 'front' : 'cutout');
+        if (layer === 'front' && o.isMdf) {
+          ctx.fillStyle = isSel ? 'rgba(37,99,235,0.28)' : 'rgba(59,130,246,0.16)';
+          ctx.strokeStyle = isSel ? '#1d4ed8' : '#2563eb';
+        } else if (layer === 'back' && o.isMdf) {
+          ctx.fillStyle = isSel ? 'rgba(220,38,38,0.26)' : 'rgba(239,68,68,0.14)';
+          ctx.strokeStyle = isSel ? '#b91c1c' : '#dc2626';
+        } else {
+          ctx.fillStyle = 'rgba(255,255,255,0.2)';
+          ctx.strokeStyle = isSel ? '#0284c7' : '#0f172a';
+        }
         ctx.lineWidth = isSel ? 2 : 1.3;
         ctx.fillRect(p1.sx, p1.sy, pw, ph);
         ctx.strokeRect(p1.sx, p1.sy, pw, ph);

@@ -1353,6 +1353,9 @@ function renderBobCutTableAndSel() {
     if ($('cadSelHint')) $('cadSelHint').textContent = sel ? sel.name : 'Clique no desenho';
     if (sel) {
       if (document.activeElement !== $('cadSelName')) $('cadSelName').value = sel.name;
+      if ($('cadSelLayer') && document.activeElement !== $('cadSelLayer')) {
+        $('cadSelLayer').value = sel.layer || (sel.kind === 'wall' ? 'wall' : (sel.isMdf ? 'front' : 'cutout'));
+      }
       if (document.activeElement !== $('cadSelX')) $('cadSelX').value = sel.x;
       if (document.activeElement !== $('cadSelY')) $('cadSelY').value = sel.y;
       if (document.activeElement !== $('cadSelW')) $('cadSelW').value = sel.w;
@@ -1406,12 +1409,19 @@ if (bobBuilder) {
     $('btnCadAddRect').addEventListener('click', () => {
       const w = Math.max(2, parseFloat($('cadNewW').value) || 18);
       const h = Math.max(2, parseFloat($('cadNewH').value) || 14);
-      bobBuilder.addObject({ kind: 'rect', isMdf: true, name: 'Frente / Peça MDF', x: 10, y: 42, w, h });
+      bobBuilder.addObject({ kind: 'rect', layer: 'front', isMdf: true, name: 'Frente MDF', x: 10, y: 42, w, h });
+    });
+  }
+  if ($('btnCadAddBack')) {
+    $('btnCadAddBack').addEventListener('click', () => {
+      const w = Math.max(2, parseFloat($('cadNewW').value) || 34);
+      const h = Math.max(2, parseFloat($('cadNewH').value) || 34);
+      bobBuilder.addObject({ kind: 'rect', layer: 'back', isMdf: true, name: 'Fundo MDF', x: 10, y: 42, w, h });
     });
   }
   if ($('btnCadAddRadio2Din')) {
     $('btnCadAddRadio2Din').addEventListener('click', () => {
-      bobBuilder.addObject({ kind: 'rect', isMdf: false, name: 'Rádio 2-DIN', x: 10, y: 42, w: 18.0, h: 10.0 });
+      bobBuilder.addObject({ kind: 'rect', layer: 'cutout', isMdf: false, name: 'Rádio 2-DIN', x: 10, y: 42, w: 18.0, h: 10.0 });
     });
   }
   if ($('btnCadAddCircle')) {
@@ -1466,6 +1476,18 @@ if (bobBuilder) {
     };
     $('cadSelPol').addEventListener('input', polHandler);
     $('cadSelPol').addEventListener('change', polHandler);
+  }
+
+  if ($('cadSelLayer')) {
+    $('cadSelLayer').addEventListener('change', () => {
+      const sel = bobBuilder.getSelected();
+      if (!sel) return;
+      const layer = $('cadSelLayer').value;
+      sel.layer = layer;
+      sel.isMdf = layer !== 'cutout';
+      bobBuilder.render();
+      renderBobCutTableAndSel();
+    });
   }
 
   if ($('btnCadCenter')) {
