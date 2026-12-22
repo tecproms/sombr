@@ -75,7 +75,8 @@ function readConfig() {
       billMode: $('mcBillMode')?.value || 'm2',
       pieces: mcPieces,
       hardware: mcHardware
-    }
+    },
+    bobCad: (typeof bobBuilder !== 'undefined' && bobBuilder) ? bobBuilder.state : null
   };
 }
 
@@ -674,6 +675,8 @@ function applyConfig(cfg) {
   if (cfg.boxW != null) $('boxW').value = Number(cfg.boxW).toFixed(1);
   if (cfg.boxH != null) $('boxH').value = Number(cfg.boxH).toFixed(1);
   if (cfg.boxD != null) $('boxD').value = Number(cfg.boxD).toFixed(1);
+  if (cfg.boxJoint && $('boxJoint')) $('boxJoint').value = cfg.boxJoint;
+  if (cfg.spkGapCm != null && $('spkGapCm')) $('spkGapCm').value = cfg.spkGapCm;
   if (cfg.roundHalf != null && $('chkRoundHalf')) $('chkRoundHalf').checked = cfg.roundHalf;
   if (cfg.freeDim) setFreeDim(cfg.freeDim);
   else recalc();
@@ -693,6 +696,24 @@ function applyConfig(cfg) {
     updateMaxCutUI();
   } else {
     importFromBox();
+  }
+
+  // Restore saved Construtor Bob / CAD 2D Livre
+  if (typeof bobBuilder !== 'undefined' && bobBuilder) {
+    if (cfg.bobCad && Array.isArray(cfg.bobCad.objects)) {
+      bobBuilder.state = {
+        woodCm: cfg.bobCad.woodCm ?? 1.5,
+        depthCm: cfg.bobCad.depthCm ?? 38,
+        roundHalf: cfg.bobCad.roundHalf !== false,
+        snapCm: cfg.bobCad.snapCm ?? 0.5,
+        objects: cfg.bobCad.objects
+      };
+      bobBuilder.selectedId = null;
+      syncBobInputsFromState();
+      updateBobUI();
+    } else {
+      bobBuilder.clearAll();
+    }
   }
 }
 
