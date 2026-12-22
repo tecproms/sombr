@@ -1397,12 +1397,14 @@ class BobBuilder {
     ctx.restore();
 
     // Draw all objects in physical Z-order: Fundo (back) -> Paredes -> Frente -> Recortes/Furos
+    // Selected piece(s) temporarily come to the very front while selected, returning to their layer when deselected
     const zRank = (o) => {
       const layer = o.layer || (o.kind === 'wall' ? 'wall' : (o.isMdf ? 'front' : 'cutout'));
-      if (layer === 'back') return 0;
-      if (o.kind === 'wall') return 1;
-      if (layer === 'front' || layer === 'both') return 2;
-      return 3;
+      let base = 3;
+      if (layer === 'back') base = 0;
+      else if (o.kind === 'wall') base = 1;
+      else if (layer === 'front' || layer === 'both') base = 2;
+      return this.selectedIds.has(o.id) ? (base + 10) : base;
     };
     const sortedObjs = [...this.state.objects].sort((a, b) => zRank(a) - zRank(b));
 
