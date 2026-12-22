@@ -2164,7 +2164,52 @@ class Bob3DViewer {
         const recess = Number(o.recessCm) || 0;
         const outer = recess <= 0 && isOutsideBounds(o);
         const fz = (recess > 0 ? (D - recess - t / 2) : (outer ? (D + t / 2) : (D - t / 2))) - cz0;
-        this._addBoxWithEdges(o.w, o.h, t, ox, oy, fz, mdfFrontMat);
+
+        // If this is a non-recessed front panel, punch out rectangular openings for any recessed front panels behind it!
+        const recessedHoles = recess <= 0
+          ? objs.filter(r => {
+              if (r.id === o.id || !r.isMdf || !(Number(r.recessCm) > 0)) return false;
+              const rl = r.layer || (r.kind === 'wall' ? 'wall' : (r.isMdf ? 'front' : 'cutout'));
+              if (rl !== 'front' && rl !== 'both') return false;
+              const ix1 = Math.max(o.x, r.x), ix2 = Math.min(o.x + o.w, r.x + r.w);
+              const iy1 = Math.max(o.y, r.y), iy2 = Math.min(o.y + o.h, r.y + r.h);
+              return (ix2 - ix1) > 1 && (iy2 - iy1) > 1;
+            })
+          : [];
+
+        if (recessedHoles.length > 0) {
+          const shape = new THREE.Shape();
+          shape.moveTo(-o.w / 2, -o.h / 2);
+          shape.lineTo(o.w / 2, -o.h / 2);
+          shape.lineTo(o.w / 2, o.h / 2);
+          shape.lineTo(-o.w / 2, o.h / 2);
+          shape.closePath();
+
+          recessedHoles.forEach(r => {
+            const hx1 = Math.max(o.x + 0.05, r.x) - (o.x + o.w / 2);
+            const hx2 = Math.min(o.x + o.w - 0.05, r.x + r.w) - (o.x + o.w / 2);
+            const hy1 = Math.max(o.y + 0.05, r.y) - (o.y + o.h / 2);
+            const hy2 = Math.min(o.y + o.h - 0.05, r.y + r.h) - (o.y + o.h / 2);
+            if (hx2 > hx1 + 0.5 && hy2 > hy1 + 0.5) {
+              const hole = new THREE.Path();
+              hole.moveTo(hx1, hy1);
+              hole.lineTo(hx2, hy1);
+              hole.lineTo(hx2, hy2);
+              hole.lineTo(hx1, hy2);
+              hole.closePath();
+              shape.holes.push(hole);
+            }
+          });
+
+          const extGeo = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false });
+          const mesh = new THREE.Mesh(extGeo, mdfFrontMat);
+          mesh.position.set(ox, oy, fz - t / 2);
+          mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(extGeo), new THREE.LineBasicMaterial({ color: 0x1e293b })));
+          this.group.add(mesh);
+        } else {
+          this._addBoxWithEdges(o.w, o.h, t, ox, oy, fz, mdfFrontMat);
+        }
+
         if (layer === 'both') {
           const bz = (outer ? (-t / 2) : (t / 2)) - cz0;
           this._addBoxWithEdges(o.w, o.h, t, ox, oy, bz, mdfBackMat);
