@@ -821,12 +821,19 @@ class BobBuilder {
         }
       }
 
-      // 2. Hit test objects (top-most first)
+      // 2. Hit test objects in visual Z-order (top-most first: Cutouts -> Frente -> Paredes -> Fundo)
       const { wx, wy } = this.toWorld(mx, my, v);
       const tol = 6 / v.scale;
+      const zRank = (o) => {
+        const layer = o.layer || (o.kind === 'wall' ? 'wall' : (o.isMdf ? 'front' : 'cutout'));
+        if (layer === 'back') return 0;
+        if (o.kind === 'wall') return 1;
+        if (layer === 'front' || layer === 'both') return 2;
+        return 3;
+      };
+      const hitOrder = [...this.state.objects].sort((a, b) => zRank(b) - zRank(a));
       let hit = null;
-      for (let i = this.state.objects.length - 1; i >= 0; i--) {
-        const o = this.state.objects[i];
+      for (const o of hitOrder) {
         if (wx >= o.x - tol && wx <= o.x + o.w + tol && wy >= o.y - tol && wy <= o.y + o.h + tol) {
           hit = o;
           break;
