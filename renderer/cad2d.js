@@ -1018,7 +1018,16 @@ class BobBuilder {
       //    First, if NOT holding Shift and clicking on an ALREADY-SELECTED piece, keep dragging it!
       const { wx, wy } = this.toWorld(mx, my, v);
       const tol = 6 / v.scale;
-      const isInside = (o, pad) => (wx >= o.x - pad && wx <= o.x + o.w + pad && wy >= o.y - pad && wy <= o.y + o.h + pad);
+      const isInside = (o, pad) => {
+        if (o.kind === 'circle' || o.kind === 'oval') {
+          const rx = o.w / 2 + pad;
+          const ry = o.h / 2 + pad;
+          const cx = o.x + o.w / 2;
+          const cy = o.y + o.h / 2;
+          return ((wx - cx) / rx) ** 2 + ((wy - cy) / ry) ** 2 <= 1;
+        }
+        return (wx >= o.x - pad && wx <= o.x + o.w + pad && wy >= o.y - pad && wy <= o.y + o.h + pad);
+      };
       let hit = null;
 
       if (!e.shiftKey && this.selectedIds.size > 0) {
@@ -1032,15 +1041,20 @@ class BobBuilder {
       }
 
       if (!hit) {
-        // Visual Z-order (top-most first: Cutouts -> Frente -> Paredes -> Fundo)
-        const zRank = (o) => {
+        // Smart hit priority: Cutouts (3) -> Paredes/Divisórias (2) -> Frente (1) -> Fundo (0)
+        // Within the same priority, smaller area wins so thin/small pieces are never trapped behind big panels
+        const hitRank = (o) => {
           const layer = o.layer || (o.kind === 'wall' ? 'wall' : (o.isMdf ? 'front' : 'cutout'));
           if (layer === 'back') return 0;
-          if (o.kind === 'wall') return 1;
-          if (layer === 'front' || layer === 'both') return 2;
+          if (layer === 'front' || layer === 'both') return 1;
+          if (o.kind === 'wall') return 2;
           return 3;
         };
-        const hitOrder = [...this.state.objects].sort((a, b) => zRank(b) - zRank(a));
+        const hitOrder = [...this.state.objects].sort((a, b) => {
+          const rd = hitRank(b) - hitRank(a);
+          if (rd !== 0) return rd;
+          return (a.w * a.h) - (b.w * b.h);
+        });
         // Pass A: exact hit (thin walls get small 4px pad)
         for (const o of hitOrder) {
           if (isInside(o, o.kind === 'wall' ? 4 / v.scale : 0)) {
