@@ -1095,11 +1095,15 @@ if ($('btnExportErp')) {
 
     const canvas = $('maxcutCanvas');
     const imagemBase64 = canvas ? canvas.toDataURL('image/png') : null;
+    const bobImagemBase64 = (typeof bobBuilder !== 'undefined' && bobBuilder && bobBuilder.exportTightPng)
+      ? bobBuilder.exportTightPng(24)
+      : null;
 
     const payload = {
       schema: 'sombr.erp.v1',
       exportado_em: new Date().toISOString(),
       projeto: {
+        nome_projeto: ($('inProjectName')?.value || '').trim() || null,
         alto_falante: $('presetSelect')?.selectedOptions[0]?.text || 'Serviço Avulso',
         tipo_caixa: uiState.lastCalc ? uiState.lastCalc.cfg.boxType : null,
         volume_liquido_l: uiState.lastCalc ? round2(uiState.lastCalc.cfg.vb) : null,
@@ -1131,6 +1135,9 @@ if ($('btnExportErp')) {
       },
       pecas,
       ferragens,
+      desenho_bob: {
+        imagem_png_base64: bobImagemBase64
+      },
       mapa_chapa: {
         imagem_png_base64: imagemBase64,
         chapas: mc.sheets.map((s, si) => ({
@@ -1152,7 +1159,7 @@ if ($('btnExportErp')) {
     a.href = URL.createObjectURL(blob);
     a.download = getSuggestedFileName('json', 'SomBR_ERP');
     a.click();
-    showToast('Exportação ERP (.json + imagem da chapa) gerada!');
+    showToast(bobImagemBase64 ? 'Exportação ERP (.json + chapa + desenho Bob) gerada!' : 'Exportação ERP (.json + imagem da chapa) gerada!');
   });
 }
 

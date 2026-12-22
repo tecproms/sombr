@@ -1700,5 +1700,90 @@ class BobBuilder {
       this.snapNodes.push({ wx: sel.x, wy: snapY, label: 'nó' });
     }
   }
+
+  // Export a tightly-cropped, well-framed PNG (data URL) of the Bob drawing (works even if tab is hidden)
+  exportTightPng(padPx = 24) {
+    if (!this.state.objects.length) return null;
+    const off = document.createElement('canvas');
+    const W = 900, H = 720;
+    off.width = W;
+    off.height = H;
+
+    // Temporarily swap canvas, reset zoom/pan/selection, render cleanly, then restore
+    const origCanvas = this.canvas;
+    const origZoom = this.zoom;
+    const origPanX = this.panX;
+    const origPanY = this.panY;
+    const origSelId = this.selectedId;
+    const origSelIds = new Set(this.selectedIds);
+    const origMarquee = this.marquee;
+    const origSnaps = this.snapNodes;
+
+    this.canvas = off;
+    this.zoom = 1;
+    this.panX = 0;
+    this.panY = 0;
+    this.selectedId = null;
+    this.selectedIds = new Set();
+    this.marquee = null;
+    this.snapNodes = [];
+
+    // Mock getBoundingClientRect on offscreen canvas so render() uses W x H at 1:1
+    off.getBoundingClientRect = () => ({ width: W, height: H, left: 0, top: 0 });
+    const origDpr = window.devicePixelRatio;
+    try {
+      this.render();
+    } finally {
+      this.canvas = origCanvas;
+      this.zoom = origZoom;
+      this.panX = origPanX;
+      this.panY = origPanY;
+      this.selectedId = origSelId;
+      this.selectedIds = origSelIds;
+      this.marquee = origMarquee;
+      this.snapNodes = origSnaps;
+    }
+
+    // Clear footer tip strip at bottom before scanning bounding box
+    const ctx = off.getContext('2d');
+    const dpr = origDpr || 1;
+    const pw = off.width;
+    const ph = off.height;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, H - 22, W, 24);
+
+    // Scan pixels to find tight bounding box of non-white/non-grid content
+    const img = ctx.getImageData(0, 0, pw, ph).data;
+    let minX = pw, minY = ph, maxX = 0, maxY = 0;
+    for (let y = 0; y < ph; y++) {
+      for (let x = 0; x < pw; x++) {
+        const i = (y * pw + x) * 4;
+        const r = img[i], g = img[i + 1], b = img[i + 2];
+        // Ignore pure white (#ffffff) and faint background grid (#f1f5f9 = 241,245,249)
+        if (r < 236 || g < 240 || b < 244) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX <= minX || maxY <= minY) return off.toDataURL('image/png');
+
+    const pad = Math.round(padPx * dpr);
+    const sx = Math.max(0, minX - pad);
+    const sy = Math.max(0, minY - pad);
+    const sw = Math.min(pw - sx, (maxX - minX) + pad * 2);
+    const sh = Math.min(ph - sy, (maxY - minY) + pad * 2);
+
+    const cropped = document.createElement('canvas');
+    cropped.width = sw;
+    cropped.height = sh;
+    const cctx = cropped.getContext('2d');
+    cctx.fillStyle = '#ffffff';
+    cctx.fillRect(0, 0, sw, sh);
+    cctx.drawImage(off, sx, sy, sw, sh, 0, 0, sw, sh);
+    return cropped.toDataURL('image/png');
+  }
 }
 
