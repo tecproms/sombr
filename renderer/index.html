@@ -760,6 +760,7 @@
           <span>Desenho CAD 2D Livre (Clique, Arraste e Redimensione)</span>
           <div style="display:flex;align-items:center;gap:8px;">
             <span id="bobSummary" class="mono" style="color:var(--cyan);font-size:11px;">Área: 0,00 m²</span>
+            <button id="btnBob3D" class="btn" style="padding:3px 10px;font-size:11px;border-color:rgba(245,158,11,0.65);color:#fbbf24;font-weight:700;" title="Montar visualização 3D interativa de todas as peças desenhadas">🧊 Gerar 3D</button>
             <button id="btnBobSavePng" class="btn" style="padding:3px 9px;font-size:11px;">📷 Salvar PNG</button>
             <button id="btnBobToMaxCut" class="btn btn-primary" style="padding:3px 10px;font-size:11px;">🪚 Enviar p/ Plano de Corte →</button>
           </div>
@@ -790,9 +791,33 @@
     </main>
   </div>
 
-  <script src="engine.js?v=20261222ak"></script>
-  <script src="cad2d.js?v=20261222ak"></script>
-  <script src="maxcut.js?v=20261222ak"></script>
-  <script src="app.js?v=20261222ak"></script>
+  <!-- Modal 3D Interativo (Three.js) -->
+  <div id="bob3dModal" class="hidden" style="position:fixed;inset:0;z-index:9000;background:rgba(2,6,23,0.88);display:flex;align-items:center;justify-content:center;padding:20px;">
+    <div style="width:min(1040px,95vw);height:min(700px,90vh);background:#0b1220;border:1px solid #1e293b;border-radius:12px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,0.7);">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#0f172a;border-bottom:1px solid #1e293b;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-weight:700;color:#fbbf24;font-size:13px;">🧊 Visualização 3D — Construtor Bob</span>
+          <span id="bob3dInfo" class="mono" style="font-size:11px;color:#94a3b8;"></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button id="btnBob3dXray" class="btn" style="padding:4px 10px;font-size:11px;">👁️ Raio-X</button>
+          <button id="btnBob3dReset" class="btn" style="padding:4px 10px;font-size:11px;">🔄 Resetar Câmera</button>
+          <button id="btnBob3dPng" class="btn btn-primary" style="padding:4px 10px;font-size:11px;">📷 Salvar PNG 3D</button>
+          <button id="btnBob3dClose" class="btn" style="padding:4px 10px;font-size:11px;border-color:var(--red);color:var(--red);">✕ Fechar</button>
+        </div>
+      </div>
+      <div id="bob3dWrap" style="flex:1;position:relative;background:#0b1220;cursor:grab;overflow:hidden;"></div>
+      <div style="padding:6px 14px;background:#0f172a;border-top:1px solid #1e293b;font-size:11px;color:#94a3b8;display:flex;justify-content:space-between;">
+        <span>Arraste com o mouse p/ girar 360° · Scroll p/ aproximar/afastar · Clique em "👁️ Raio-X" p/ ver dutos internos</span>
+        <span>SomBR 3D Engine</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="engine.js?v=20261222al"></script>
+  <script src="cad2d.js?v=20261222al"></script>
+  <script src="maxcut.js?v=20261222al"></script>
+  <script src="app.js?v=20261222al"></script>
 </body>
 </html>

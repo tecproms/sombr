@@ -1634,6 +1634,55 @@ if (bobBuilder) {
     });
   }
 
+  let bob3dViewer = null;
+  if ($('btnBob3D')) {
+    $('btnBob3D').addEventListener('click', () => {
+      if (!bobBuilder.state.objects.length) return showToast('Desenhe ou puxe uma caixa primeiro para gerar o 3D!');
+      if (typeof THREE === 'undefined' || typeof Bob3DViewer === 'undefined') {
+        return showToast('Motor 3D (Three.js) indisponível — verifique a conexão com a internet.');
+      }
+      const modal = $('bob3dModal');
+      if (modal) modal.classList.remove('hidden');
+      if (!bob3dViewer) bob3dViewer = new Bob3DViewer($('bob3dWrap'));
+      bob3dViewer.xray = false;
+      if ($('btnBob3dXray')) $('btnBob3dXray').textContent = '👁️ Raio-X';
+      requestAnimationFrame(() => {
+        bob3dViewer.build(bobBuilder.state);
+        if ($('bob3dInfo')) {
+          const s = bobBuilder.state;
+          $('bob3dInfo').textContent = `MDF ${Math.round((s.woodCm || 1.5) * 10)}mm · Prof: ${(s.depthCm || 38).toFixed(1)} cm · ${s.objects.length} elementos`;
+        }
+      });
+    });
+  }
+  if ($('btnBob3dClose')) {
+    $('btnBob3dClose').addEventListener('click', () => {
+      if ($('bob3dModal')) $('bob3dModal').classList.add('hidden');
+    });
+  }
+  if ($('btnBob3dReset')) {
+    $('btnBob3dReset').addEventListener('click', () => { if (bob3dViewer) bob3dViewer.resetCamera(); });
+  }
+  if ($('btnBob3dXray')) {
+    $('btnBob3dXray').addEventListener('click', () => {
+      if (!bob3dViewer) return;
+      const on = bob3dViewer.toggleXray();
+      $('btnBob3dXray').textContent = on ? '👁️ Raio-X (ON)' : '👁️ Raio-X';
+    });
+  }
+  if ($('btnBob3dPng')) {
+    $('btnBob3dPng').addEventListener('click', () => {
+      if (!bob3dViewer) return;
+      const url = bob3dViewer.toPngDataUrl();
+      if (!url) return;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = getSuggestedFileName('png', 'SomBR_3D');
+      a.click();
+      showToast('Imagem 3D salva (PNG)!');
+    });
+  }
+
   if ($('btnBobToMaxCut')) {
     $('btnBobToMaxCut').addEventListener('click', () => {
       const res = bobBuilder.computeCutList();

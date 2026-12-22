@@ -1849,3 +1849,272 @@ class BobBuilder {
   }
 }
 
+// ============================================================================
+// Bob3DViewer — Visualização 3D Interativa (Three.js) do Construtor Bob
+// ============================================================================
+class Bob3DViewer {
+  constructor(container) {
+    this.container = container;
+    this.renderer = null;
+    this.scene = null;
+    this.camera = null;
+    this.group = null;
+    this.mdfMaterials = [];
+    this.xray = false;
+    this.theta = -0.58;
+    this.phi = 1.18;
+    this.radius = 120;
+    this.target = { x: 0, y: 0, z: 0 };
+    this.dragging = false;
+    this.lastMouse = { x: 0, y: 0 };
+    this._boundEvents = false;
+  }
+
+  _initScene() {
+    if (typeof THREE === 'undefined') return false;
+    const W = this.container.clientWidth || 960;
+    const H = this.container.clientHeight || 580;
+
+    if (!this.renderer) {
+      this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      this.renderer.setSize(W, H);
+      this.renderer.setClearColor(0x0b1220, 1);
+      this.container.innerHTML = '';
+      this.container.appendChild(this.renderer.domElement);
+    } else {
+      this.renderer.setSize(W, H);
+    }
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(40, W / H, 0.5, 2000);
+
+    // Studio lighting
+    const amb = new THREE.AmbientLight(0xffffff, 0.62);
+    this.scene.add(amb);
+    const dir1 = new THREE.DirectionalLight(0xfff7ed, 0.68);
+    dir1.position.set(120, 180, 160);
+    this.scene.add(dir1);
+    const dir2 = new THREE.DirectionalLight(0xbae6fd, 0.28);
+    dir2.position.set(-140, 80, -100);
+    this.scene.add(dir2);
+
+    if (!this._boundEvents) {
+      this._boundEvents = true;
+      const dom = this.renderer.domElement;
+      dom.addEventListener('mousedown', (e) => {
+        this.dragging = true;
+        this.lastMouse = { x: e.clientX, y: e.clientY };
+        this.container.style.cursor = 'grabbing';
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!this.dragging) return;
+        const dx = e.clientX - this.lastMouse.x;
+        const dy = e.clientY - this.lastMouse.y;
+        this.lastMouse = { x: e.clientX, y: e.clientY };
+        this.theta -= dx * 0.008;
+        this.phi = Math.max(0.18, Math.min(Math.PI - 0.18, this.phi - dy * 0.008));
+        this._updateCamera();
+      });
+      window.addEventListener('mouseup', () => {
+        if (this.dragging) {
+          this.dragging = false;
+          this.container.style.cursor = 'grab';
+        }
+      });
+      dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        this.radius = Math.max(30, Math.min(500, this.radius * (e.deltaY > 0 ? 1.08 : 0.92)));
+        this._updateCamera();
+      }, { passive: false });
+    }
+    return true;
+  }
+
+  _addBoxWithEdges(w, h, d, x, y, z, mat) {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    const edges = new THREE.EdgesGeometry(geo);
+    const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x1e293b }));
+    mesh.add(line);
+    this.group.add(mesh);
+    return mesh;
+  }
+
+  _addSpeaker3D(cx, cy, zFront, w, h, isOval) {
+    const spkGroup = new THREE.Group();
+    const r = Math.min(w, h) / 2;
+    const scaleX = isOval ? (w / (2 * r)) : 1;
+    const scaleY = isOval ? (h / (2 * r)) : 1;
+
+    // 1. Black outer rim
+    const rimGeo = new THREE.CylinderGeometry(r * 1.07, r * 1.07, 0.55, 48);
+    const rimMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    rim.rotation.x = Math.PI / 2;
+    spkGroup.add(rim);
+
+    // 2. Dark rubber surround ring
+    const surGeo = new THREE.CylinderGeometry(r * 0.96, r * 0.96, 0.65, 48);
+    const surMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const sur = new THREE.Mesh(surGeo, surMat);
+    sur.rotation.x = Math.PI / 2;
+    spkGroup.add(sur);
+
+    // 3. Speaker cone (warm tan/paper or dark gray)
+    const coneGeo = new THREE.CylinderGeometry(r * 0.80, r * 0.30, 1.2, 48);
+    const coneMat = new THREE.MeshLambertMaterial({ color: 0xdcb484 });
+    const cone = new THREE.Mesh(coneGeo, coneMat);
+    cone.rotation.x = Math.PI / 2;
+    cone.position.z = 0.05;
+    spkGroup.add(cone);
+
+    // 4. Glossy black center dust cap dome
+    const capGeo = new THREE.SphereGeometry(r * 0.30, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+    const capMat = new THREE.MeshPhongMaterial({ color: 0x090d16, shininess: 85 });
+    const cap = new THREE.Mesh(capGeo, capMat);
+    cap.rotation.x = Math.PI / 2;
+    cap.position.z = 0.45;
+    spkGroup.add(cap);
+
+    spkGroup.scale.set(scaleX, scaleY, 1);
+    spkGroup.position.set(cx, cy, zFront + 0.15);
+    this.group.add(spkGroup);
+  }
+
+  _addRadio3D(cx, cy, zFront, w, h) {
+    const bodyGeo = new THREE.BoxGeometry(w, h, 0.9);
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    body.position.set(cx, cy, zFront + 0.35);
+    const edges = new THREE.EdgesGeometry(bodyGeo);
+    body.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x38bdf8 })));
+    this.group.add(body);
+
+    const scrGeo = new THREE.BoxGeometry(w * 0.82, h * 0.72, 0.15);
+    const scrMat = new THREE.MeshPhongMaterial({ color: 0x0284c7, shininess: 90, emissive: 0x082f49 });
+    const scr = new THREE.Mesh(scrGeo, scrMat);
+    scr.position.set(cx, cy, zFront + 0.78);
+    this.group.add(scr);
+  }
+
+  build(state) {
+    if (!this._initScene()) return false;
+    const objs = state.objects || [];
+    if (!objs.length) return false;
+
+    const t = state.woodCm || 1.5;
+    const D = state.depthCm || 38;
+    const minX = Math.min(...objs.map(o => o.x));
+    const maxX = Math.max(...objs.map(o => o.x + o.w));
+    const minY = Math.min(...objs.map(o => o.y));
+    const maxY = Math.max(...objs.map(o => o.y + o.h));
+    const W = maxX - minX;
+    const H = maxY - minY;
+
+    this.group = new THREE.Group();
+    this.mdfMaterials = [];
+
+    const mdfMat = new THREE.MeshLambertMaterial({ color: 0xf0c999, transparent: this.xray, opacity: this.xray ? 0.32 : 1 });
+    const mdfFrontMat = new THREE.MeshLambertMaterial({ color: 0xeabf8a, transparent: this.xray, opacity: this.xray ? 0.32 : 1 });
+    const mdfBackMat = new THREE.MeshLambertMaterial({ color: 0xdcb07a, transparent: this.xray, opacity: this.xray ? 0.32 : 1 });
+    this.mdfMaterials.push(mdfMat, mdfFrontMat, mdfBackMat);
+
+    // Coordinate mapping: center box around (0, H/2, 0) so it sits cleanly on the floor grid (y = 0)
+    const cx0 = minX + W / 2;
+    const cz0 = D / 2;
+
+    objs.forEach(o => {
+      const ox = (o.x + o.w / 2) - cx0;
+      const oy = (o.y + o.h / 2) - minY;
+      const layer = o.layer || (o.kind === 'wall' ? 'wall' : (o.isMdf ? 'front' : 'cutout'));
+
+      if (o.kind === 'wall' && o.isMdf) {
+        const depth = Math.min(D, o.cutDepthCm || D);
+        // Align walls flush to the front face (z = +D/2) going inward
+        const oz = (D - depth / 2) - cz0;
+        this._addBoxWithEdges(o.w, o.h, depth, ox, oy, oz, mdfMat);
+
+        // If Duto Régua has Peça L (bendLenCm > 0.5), draw the L-bend at the back of the straight piece
+        if (o.bendLenCm && o.bendLenCm > 0.5) {
+          const bendZ = (D - depth - t / 2) - cz0;
+          const isVertWall = o.h >= o.w;
+          if (isVertWall) {
+            // Bend toward box center
+            const dir = ox > 0 ? -1 : 1;
+            const bx = ox + dir * (o.bendLenCm / 2 + o.w / 2);
+            this._addBoxWithEdges(o.bendLenCm, o.h, t, bx, oy, bendZ, mdfMat);
+          } else {
+            const dir = oy > H / 2 ? -1 : 1;
+            const by = oy + dir * (o.bendLenCm / 2 + o.h / 2);
+            this._addBoxWithEdges(o.w, o.bendLenCm, t, ox, by, bendZ, mdfMat);
+          }
+        }
+      } else if (o.isMdf && (layer === 'front' || layer === 'both')) {
+        const fz = (D - t / 2) - cz0;
+        this._addBoxWithEdges(o.w, o.h, t, ox, oy, fz, mdfFrontMat);
+        if (layer === 'both') {
+          const bz = (t / 2) - cz0;
+          this._addBoxWithEdges(o.w, o.h, t, ox, oy, bz, mdfBackMat);
+        }
+      } else if (o.isMdf && layer === 'back') {
+        const bz = (t / 2) - cz0;
+        this._addBoxWithEdges(o.w, o.h, t, ox, oy, bz, mdfBackMat);
+      } else if (o.kind === 'circle' || o.kind === 'oval') {
+        this._addSpeaker3D(ox, oy, D - cz0, o.w, o.h, o.kind === 'oval');
+      } else if (o.kind === 'radio') {
+        this._addRadio3D(ox, oy, D - cz0, o.w, o.h);
+      }
+    });
+
+    this.scene.add(this.group);
+
+    // Subtle dark studio floor grid
+    const gridSize = Math.max(W, H, D) * 3;
+    const grid = new THREE.GridHelper(gridSize, 24, 0x1e3a5f, 0x142238);
+    grid.position.y = -0.1;
+    this.scene.add(grid);
+
+    this.target = { x: 0, y: H / 2, z: 0 };
+    this.radius = Math.max(W, H, D) * 1.95;
+    this.theta = -0.55;
+    this.phi = 1.15;
+    this._updateCamera();
+    return true;
+  }
+
+  _updateCamera() {
+    if (!this.camera || !this.renderer || !this.scene) return;
+    const x = this.target.x + this.radius * Math.sin(this.phi) * Math.sin(this.theta);
+    const y = this.target.y + this.radius * Math.cos(this.phi);
+    const z = this.target.z + this.radius * Math.sin(this.phi) * Math.cos(this.theta);
+    this.camera.position.set(x, y, z);
+    this.camera.lookAt(this.target.x, this.target.y, this.target.z);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  resetCamera() {
+    this.theta = -0.55;
+    this.phi = 1.15;
+    this._updateCamera();
+  }
+
+  toggleXray() {
+    this.xray = !this.xray;
+    this.mdfMaterials.forEach(m => {
+      m.transparent = this.xray;
+      m.opacity = this.xray ? 0.32 : 1;
+      m.needsUpdate = true;
+    });
+    this._updateCamera();
+    return this.xray;
+  }
+
+  toPngDataUrl() {
+    if (!this.renderer || !this.scene || !this.camera) return null;
+    this.renderer.render(this.scene, this.camera);
+    return this.renderer.domElement.toDataURL('image/png');
+  }
+}
+
