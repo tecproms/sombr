@@ -528,25 +528,38 @@ class Cad2DViewer {
       const topOuterY = bendCm > 1 ? (fy - straightCutPx - tPx) : (fy - straightCutPx);
       this.drawDimLine(ctx, x + wPx + 10, topOuterY, x + wPx + 10, y + dPx, `Total: ${totalWithBaffleAndL.toFixed(1)} cm`, 'right');
     } else if (slotW > 0 && (portPos === 'top' || portPos === 'bottom') && portLengthCm > 0) {
-      // Horizontal slot (top or bottom): dashed projection in top section
-      const maxLenPx = Math.max(8, dPx - 2 * tPx);
-      const overflow = portLengthCm > (bd - 2 * t);
-      const portLenPx = Math.min(portLengthCm * scale, maxLenPx);
+      // Horizontal slot (top or bottom): dashed projection in top section with L-bend support
+      const dInt = bd - 2 * t;
+      const maxStraight = Math.max(4, dInt - slotW);
+      const straightCm = Math.min(portLengthCm, maxStraight);
+      const bendCm = Math.max(0, portLengthCm - straightCm);
+      const straightCutCm = bendCm > 1 ? Math.max(2, straightCm - t) : straightCm;
+      const maxBendCm = Math.max(2, (cfg.boxH || 40) - 2 * t - slotW - t - 4);
+      const overflow = bendCm > maxBendCm;
+      const straightPx = Math.min(straightCutCm * scale, Math.max(8, dPx - 2 * tPx));
+
       ctx.save();
       ctx.fillStyle = overflow ? 'rgba(220,38,38,0.10)' : 'rgba(2,132,199,0.10)';
-      ctx.fillRect(x + tPx, fy - portLenPx, wPx - 2 * tPx, portLenPx);
+      ctx.fillRect(x + tPx, fy - straightPx, wPx - 2 * tPx, straightPx);
       ctx.strokeStyle = overflow ? '#dc2626' : '#0284c7';
       ctx.setLineDash([5, 4]);
       ctx.lineWidth = 1.4;
-      ctx.strokeRect(x + tPx, fy - portLenPx, wPx - 2 * tPx, portLenPx);
+      ctx.strokeRect(x + tPx, fy - straightPx, wPx - 2 * tPx, straightPx);
       ctx.restore();
+
+      const lbl = bendCm > 1
+        ? (overflow
+          ? `⚠ Reta ${straightCutCm.toFixed(1)} + L ${bendCm.toFixed(1)} cm`
+          : `Reta ${straightCutCm.toFixed(1)} + L ${bendCm.toFixed(1)} cm`)
+        : `Duto ${portPos === 'top' ? 'Sup.' : 'Inf.'}: ${portLengthCm.toFixed(1)} cm`;
+
       this.drawDimLine(
         ctx,
         x + wPx + 10,
-        fy - portLenPx,
+        fy - straightPx,
         x + wPx + 10,
         fy,
-        overflow ? `⚠ ${portLengthCm.toFixed(1)} cm` : `Duto ${portPos === 'top' ? 'Sup.' : 'Inf.'}: ${portLengthCm.toFixed(1)} cm`,
+        lbl,
         'right'
       );
     } else if (cfg.boxType !== 'sealed' && (cfg.portType === 'triangle' || cfg.portType === 'round') && portLengthCm > 0) {
