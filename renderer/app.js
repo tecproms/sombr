@@ -18,6 +18,7 @@ const maxcut = new MaxCutOptimizer($('maxcutCanvas'));
 
 function readConfig() {
   return {
+    projectName: $('inProjectName') ? $('inProjectName').value.trim() : '',
     presetKey: $('presetSelect') ? $('presetSelect').value : 'custom',
     boxType: uiState.boxType,
     portType: uiState.portType,
@@ -399,6 +400,12 @@ $('acousticCanvas').addEventListener('mouseleave', () => {
 });
 
 function getSuggestedFileName(ext, prefix = 'SomBR') {
+  const projRaw = ($('inProjectName')?.value || '').trim();
+  const projClean = projRaw
+    .replace(/[\\/:*?"<>|]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 48);
   const sel = $('presetSelect');
   const rawName = (sel.options[sel.selectedIndex]?.text || 'Projeto')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -406,15 +413,18 @@ function getSuggestedFileName(ext, prefix = 'SomBR') {
   const c = uiState.lastCalc;
   const vb = c ? `${Math.round(c.cfg.vb)}L` : '';
   const fb = (c && c.cfg.boxType !== 'sealed') ? `_${Math.round(c.cfg.fb)}Hz` : '';
-  return `${prefix}_${rawName}_${vb}${fb}.${ext}`;
+  const base = `${prefix}_${rawName}_${vb}${fb}.${ext}`;
+  return projClean ? `${projClean} ${base}` : base;
 }
 
 function updatePrintHeader() {
+  const projName = ($('inProjectName')?.value || '').trim();
   const sel = $('presetSelect');
   const spk = sel.options[sel.selectedIndex]?.text || 'Personalizado';
   const c = uiState.lastCalc;
   if ($('printMeta') && c) {
-    $('printMeta').textContent = `${spk} · ${c.cfg.qty}× · Vb ${fmt(c.cfg.vb, 1)}L / Bruto ${fmt(c.vBruto, 1)}L · Fb ${fmt(c.cfg.fb, 0)}Hz · ${fmt(c.cfg.boxW, 1)}×${fmt(c.cfg.boxH, 1)}×${fmt(c.dBotExt, 1)} cm (MDF ${Math.round(c.cfg.woodCm * 10)}mm)`;
+    const titlePrefix = projName ? `${projName} · ` : '';
+    $('printMeta').textContent = `${titlePrefix}${spk} · ${c.cfg.qty}× · Vb ${fmt(c.cfg.vb, 1)}L / Bruto ${fmt(c.vBruto, 1)}L · Fb ${fmt(c.cfg.fb, 0)}Hz · ${fmt(c.cfg.boxW, 1)}×${fmt(c.cfg.boxH, 1)}×${fmt(c.dBotExt, 1)} cm (MDF ${Math.round(c.cfg.woodCm * 10)}mm)`;
   }
   if ($('printDate')) {
     $('printDate').textContent = new Date().toLocaleDateString('pt-BR');
@@ -627,6 +637,7 @@ if ($('btnUpdate')) {
 }
 
 function applyConfig(cfg) {
+  if ($('inProjectName')) $('inProjectName').value = cfg.projectName || '';
   if (cfg.presetKey && $('presetSelect')) $('presetSelect').value = cfg.presetKey;
   if (cfg.boxType) {
     const bBtn = $('segBoxType').querySelector(`[data-val="${cfg.boxType}"]`);
@@ -1291,6 +1302,7 @@ function resetProject() {
   }
 
   // Clear Plano de Corte (peças, ferragens e mapa da chapa)
+  if ($('inProjectName')) $('inProjectName').value = '';
   mcPieces = [];
   mcHardware = [];
   updateMaxCutUI();
