@@ -442,6 +442,9 @@ class BobBuilder {
     this.canvas = canvas;
     this.onChange = onChange || (() => {});
     this.selectedId = null;
+    this.selectedIds = new Set();
+    this.clipboard = [];
+    this.marquee = null;
     this.dragMode = null; // 'move' | 'resize-r' | 'resize-l' | 'resize-t' | 'resize-b' | 'resize-br'
     this.dragStart = null;
     this.snapNodes = []; // active magnetic snap indicators ('nó' / 'borda')
@@ -469,15 +472,28 @@ class BobBuilder {
     return Math.round(v / step) * step;
   }
 
+  setSelection(ids) {
+    this.selectedIds = new Set(ids.filter(Boolean));
+    this.selectedId = this.selectedIds.size ? Array.from(this.selectedIds)[this.selectedIds.size - 1] : null;
+  }
+
   clearAll() {
     this.state.objects = [];
-    this.selectedId = null;
+    this.setSelection([]);
     this.render();
     this.onChange();
   }
 
   getSelected() {
     return this.state.objects.find(o => o.id === this.selectedId) || null;
+  }
+
+  getSelectedList() {
+    if (this.selectedIds.size) {
+      return this.state.objects.filter(o => this.selectedIds.has(o.id));
+    }
+    const one = this.getSelected();
+    return one ? [one] : [];
   }
 
   addObject(obj) {
@@ -495,22 +511,56 @@ class BobBuilder {
       cutDepthCm: obj.cutDepthCm || null // null = uses state.depthCm; for front/back panels uses w x h directly
     };
     this.state.objects.push(item);
-    this.selectedId = item.id;
+    this.setSelection([item.id]);
     this.render();
     this.onChange();
     return item;
   }
 
+  copySelected() {
+    const list = this.getSelectedList();
+    if (!list.length) return 0;
+    this.clipboard = list.map(o => ({ ...o }));
+    return list.length;
+  }
+
+  pasteClipboard(offset = 3) {
+    if (!this.clipboard.length) return [];
+    const created = [];
+    this.clipboard.forEach(src => {
+      const copy = { ...src, id: this.uid(), x: this.snap(src.x + offset), y: this.snap(src.y + offset) };
+      this.state.objects.push(copy);
+      created.push(copy);
+    });
+    // Shift clipboard slightly so repeated Ctrl+V cascades neatly
+    this.clipboard = created.map(o => ({ ...o }));
+    this.setSelection(created.map(o => o.id));
+    this.render();
+    this.onChange();
+    return created;
+  }
+
   duplicateSelected() {
-    const sel = this.getSelected();
-    if (!sel) return null;
-    return this.addObject({ ...sel, x: sel.x + 3, y: sel.y + 3, name: sel.name });
+    const list = this.getSelectedList();
+    if (!list.length) return null;
+    const created = [];
+    list.forEach(sel => {
+      const copy = { ...sel, id: this.uid(), x: this.snap(sel.x + 3), y: this.snap(sel.y + 3) };
+      this.state.objects.push(copy);
+      created.push(copy);
+    });
+    this.setSelection(created.map(o => o.id));
+    this.render();
+    this.onChange();
+    return created;
   }
 
   deleteSelected() {
-    if (!this.selectedId) return;
-    this.state.objects = this.state.objects.filter(o => o.id !== this.selectedId);
-    this.selectedId = null;
+    const list = this.getSelectedList();
+    if (!list.length) return;
+    const delSet = new Set(list.map(o => o.id));
+    this.state.objects = this.state.objects.filter(o => !delSet.has(o.id));
+    this.setSelection([]);
     this.render();
     this.onChange();
   }
@@ -734,9 +784,9 @@ class BobBuilder {
         return;
       }
 
-      // 1. Check resize handles of currently selected object
+      // 1. Check resize handles of currently selected object (when single-selected)
       const sel = this.getSelected();
-      if (sel) {
+      if (sel && this.selectedIds.size <= 1) {
         for (const h of this._getHandles(sel, v)) {
           if (Math.hypot(mx - h.sx, my - h.sy) <= 8) {
             this.dragMode = h.mode;
@@ -757,12 +807,28 @@ class BobBuilder {
           break;
         }
       }
-      this.selectedId = hit ? hit.id : null;
+
       if (hit) {
+        if (e.shiftKey) {
+          if (this.selectedIds.has(hit.id)) this.selectedIds.delete(hit.id);
+          else this.selectedIds.add(hit.id);
+          this.selectedId = this.selectedIds.size ? Array.from(this.selectedIds)[this.selectedIds.size - 1] : null;
+        } else if (!this.selectedIds.has(hit.id)) {
+          this.setSelection([hit.id]);
+        } else {
+          this.selectedId = hit.id;
+        }
+        const group = this.getSelectedList();
         this.dragMode = 'move';
-        this.dragStart = { mx, my, orig: { ...hit } };
+        this.dragStart = {
+          mx, my,
+          orig: { ...hit },
+          origMap: new Map(group.map(o => [o.id, { x: o.x, y: o.y }]))
+        };
       } else {
+        if (!e.shiftKey) this.setSelection([]);
         this.dragMode = null;
+        this.marquee = { x1: mx, y1: my, x2: mx, y2: my };
       }
       this.render();
       this.onChange();
@@ -780,10 +846,17 @@ class BobBuilder {
         return;
       }
 
+      if (this.marquee) {
+        this.marquee.x2 = mx;
+        this.marquee.y2 = my;
+        this.render();
+        return;
+      }
+
       if (!this.dragMode || !this.dragStart) {
         const sel = this.getSelected();
         let cursor = 'default';
-        if (sel) {
+        if (sel && this.selectedIds.size <= 1) {
           for (const h of this._getHandles(sel, v)) {
             if (Math.hypot(mx - h.sx, my - h.sy) <= 8) { cursor = h.cursor; break; }
           }
@@ -799,32 +872,65 @@ class BobBuilder {
       const o = this.dragStart.orig;
 
       if (this.dragMode === 'move') {
-        sel.x = this.snap(o.x + dxCm);
-        sel.y = this.snap(o.y + dyCm);
+        const group = this.getSelectedList();
+        if (group.length > 1 && this.dragStart.origMap) {
+          const sdx = this.snap(dxCm);
+          const sdy = this.snap(dyCm);
+          group.forEach(item => {
+            const origPos = this.dragStart.origMap.get(item.id);
+            if (origPos) {
+              item.x = this.snap(origPos.x + sdx);
+              item.y = this.snap(origPos.y + sdy);
+            }
+          });
+          this.snapNodes = [];
+        } else {
+          sel.x = this.snap(o.x + dxCm);
+          sel.y = this.snap(o.y + dyCm);
+          this._applyMagneticSnap(sel, this.dragMode);
+        }
       } else if (this.dragMode === 'resize-t') {
         sel.h = Math.max(0.5, this.snap(o.h + dyCm));
+        this._applyMagneticSnap(sel, this.dragMode);
       } else if (this.dragMode === 'resize-b') {
         const newH = Math.max(0.5, this.snap(o.h - dyCm));
         sel.y = this.snap(o.y + (o.h - newH));
         sel.h = newH;
+        this._applyMagneticSnap(sel, this.dragMode);
       } else if (this.dragMode === 'resize-r') {
         sel.w = Math.max(0.5, this.snap(o.w + dxCm));
+        this._applyMagneticSnap(sel, this.dragMode);
       } else if (this.dragMode === 'resize-l') {
         const newW = Math.max(0.5, this.snap(o.w - dxCm));
         sel.x = this.snap(o.x + (o.w - newW));
         sel.w = newW;
+        this._applyMagneticSnap(sel, this.dragMode);
       } else if (this.dragMode === 'resize-br') {
         sel.w = Math.max(0.5, this.snap(o.w + dxCm));
         const newH = Math.max(0.5, this.snap(o.h - dyCm));
         sel.y = this.snap(o.y + (o.h - newH));
         sel.h = newH;
+        this._applyMagneticSnap(sel, this.dragMode);
       }
-      this._applyMagneticSnap(sel, this.dragMode);
       this.render();
       this.onChange();
     });
 
     window.addEventListener('mouseup', () => {
+      if (this.marquee && this.lastView) {
+        const v = this.lastView;
+        const pA = this.toWorld(Math.min(this.marquee.x1, this.marquee.x2), Math.max(this.marquee.y1, this.marquee.y2), v);
+        const pB = this.toWorld(Math.max(this.marquee.x1, this.marquee.x2), Math.min(this.marquee.y1, this.marquee.y2), v);
+        if (Math.abs(this.marquee.x2 - this.marquee.x1) > 6 || Math.abs(this.marquee.y2 - this.marquee.y1) > 6) {
+          const hits = this.state.objects.filter(o =>
+            o.x + o.w >= pA.wx && o.x <= pB.wx && o.y + o.h >= pA.wy && o.y <= pB.wy
+          ).map(o => o.id);
+          this.setSelection(hits);
+        }
+        this.marquee = null;
+        this.render();
+        this.onChange();
+      }
       this.dragMode = null;
       this.dragStart = null;
       this.panStart = null;
@@ -835,11 +941,45 @@ class BobBuilder {
     });
 
     window.addEventListener('keydown', (e) => {
-      if (!this.selectedId) return;
+      const modBob = document.getElementById('mod-bob');
+      if (!modBob || modBob.classList.contains('hidden')) return;
       const tag = (document.activeElement?.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+
+      const ctrl = e.ctrlKey || e.metaKey;
+      if (ctrl && e.key.toLowerCase() === 'c') {
+        if (this.copySelected() > 0) e.preventDefault();
+        return;
+      }
+      if (ctrl && e.key.toLowerCase() === 'v') {
+        if (this.pasteClipboard(3).length > 0) e.preventDefault();
+        return;
+      }
+      if (ctrl && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        this.duplicateSelected();
+        return;
+      }
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        this.deleteSelected();
+        if (this.getSelectedList().length) {
+          e.preventDefault();
+          this.deleteSelected();
+        }
+        return;
+      }
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        const list = this.getSelectedList();
+        if (!list.length) return;
+        e.preventDefault();
+        const step = e.shiftKey ? 2 : 0.5;
+        list.forEach(o => {
+          if (e.key === 'ArrowUp') o.y = this.snap(o.y + step);
+          if (e.key === 'ArrowDown') o.y = this.snap(o.y - step);
+          if (e.key === 'ArrowLeft') o.x = this.snap(o.x - step);
+          if (e.key === 'ArrowRight') o.x = this.snap(o.x + step);
+        });
+        this.render();
+        this.onChange();
       }
     });
   }
@@ -993,7 +1133,7 @@ class BobBuilder {
       const p1 = this.toScreen(o.x, o.y + o.h, v);
       const pw = o.w * v.scale;
       const ph = o.h * v.scale;
-      const isSel = o.id === this.selectedId;
+      const isSel = this.selectedIds.has(o.id) || o.id === this.selectedId;
 
       ctx.save();
       if (o.kind === 'wall') {
@@ -1178,11 +1318,29 @@ class BobBuilder {
       });
     }
 
+    // Draw blue marquee selection box when dragging on empty space
+    if (this.marquee) {
+      ctx.save();
+      const mx1 = Math.min(this.marquee.x1, this.marquee.x2);
+      const my1 = Math.min(this.marquee.y1, this.marquee.y2);
+      const mw = Math.abs(this.marquee.x2 - this.marquee.x1);
+      const mh = Math.abs(this.marquee.y2 - this.marquee.y1);
+      ctx.fillStyle = 'rgba(2,132,199,0.12)';
+      ctx.strokeStyle = '#0284c7';
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(mx1, my1, mw, mh);
+      ctx.strokeRect(mx1, my1, mw, mh);
+      ctx.restore();
+    }
+
     // Footer tip
     ctx.fillStyle = '#475569';
     ctx.font = '10px "Segoe UI", sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`MDF ${(this.state.woodCm * 10).toFixed(0)}mm · Prof: ${this.state.depthCm.toFixed(1)} cm · Encaixe magnético ("nó") ativo nas quinas e bordas`, 10, H - 8);
+    const selCount = this.selectedIds.size;
+    const selTxt = selCount > 1 ? ` · ${selCount} peças selecionadas` : '';
+    ctx.fillText(`MDF ${(this.state.woodCm * 10).toFixed(0)}mm · Prof: ${this.state.depthCm.toFixed(1)} cm · Shift+Clique ou Arraste p/ selecionar várias · Ctrl+C/V/D${selTxt}`, 10, H - 8);
   }
 
   _applyMagneticSnap(sel, mode) {
