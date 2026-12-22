@@ -630,7 +630,13 @@ class BobBuilder {
     if (this.canvas) this._bindEvents();
   }
 
-  uid() { return 'obj_' + (this.nextId++); }
+  uid() {
+    let id;
+    do {
+      id = 'obj_' + (this.nextId++);
+    } while (this.state && Array.isArray(this.state.objects) && this.state.objects.some(o => o.id === id));
+    return id;
+  }
 
   snap(v) {
     const step = this.state.snapCm || 0.5;
