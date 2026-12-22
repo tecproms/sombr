@@ -1057,9 +1057,26 @@ class BobBuilder {
     const tl = this.toScreen(bMinX, bMaxY, v);
     const br = this.toScreen(bMaxX, bMinY, v);
 
+    const t = this.state.woodCm;
+    const tlIn = this.toScreen(bMinX + t, bMaxY - t, v);
+    const brIn = this.toScreen(bMaxX - t, bMinY + t, v);
     const fmtCm = n => n.toFixed(2).replace('.', ',') + ' cm';
-    drawCorelCota(tl.sx - 34, tl.sy, tl.sx - 34, br.sy, { x: tl.sx - 4, y: tl.sy }, { x: tl.sx - 4, y: br.sy }, fmtCm(bMaxY - bMinY), true);
-    drawCorelCota(tl.sx, br.sy + 26, br.sx, br.sy + 26, { x: tl.sx, y: br.sy + 4 }, { x: br.sx, y: br.sy + 4 }, fmtCm(bMaxX - bMinX), false);
+    const extH = bMaxY - bMinY;
+    const extW = bMaxX - bMinX;
+    const intH = Math.max(0, extH - 2 * t);
+    const intW = Math.max(0, extW - 2 * t);
+
+    // Left: Internal Height (inner) + External Height (outer)
+    if (intH > 0) {
+      drawCorelCota(tl.sx - 18, tlIn.sy, tl.sx - 18, brIn.sy, { x: tlIn.sx, y: tlIn.sy }, { x: tlIn.sx, y: brIn.sy }, fmtCm(intH), true);
+    }
+    drawCorelCota(tl.sx - 44, tl.sy, tl.sx - 44, br.sy, { x: tl.sx - 2, y: tl.sy }, { x: tl.sx - 2, y: br.sy }, fmtCm(extH), true);
+
+    // Bottom: Internal Width (inner) + External Width (outer)
+    if (intW > 0) {
+      drawCorelCota(tlIn.sx, br.sy + 18, brIn.sx, br.sy + 18, { x: tlIn.sx, y: brIn.sy }, { x: brIn.sx, y: brIn.sy }, fmtCm(intW), false);
+    }
+    drawCorelCota(tl.sx, br.sy + 38, br.sx, br.sy + 38, { x: tl.sx, y: br.sy + 2 }, { x: br.sx, y: br.sy + 2 }, fmtCm(extW), false);
 
     // Selected piece individual CorelDRAW cotas (exact W and H of the clicked piece!)
     const sel = this.getSelected();
