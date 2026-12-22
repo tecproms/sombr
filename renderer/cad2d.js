@@ -1149,11 +1149,37 @@ class BobBuilder {
     ctx.fill();
     ctx.stroke();
 
-    // Depth label along top-right oblique edge
+    // Depth cota along bottom-right oblique edge (CorelDRAW angled dimension style)
+    const ang = Math.atan2(pdy, pdx);
+    const nx = -Math.sin(ang);
+    const ny = Math.cos(ang);
+    const off = 18;
+    const cx1 = obr.sx + nx * off, cy1 = obr.sy + ny * off;
+    const cx2 = obr.sx + pdx + nx * off, cy2 = obr.sy + pdy + ny * off;
+    ctx.strokeStyle = '#2563eb';
+    ctx.lineWidth = 1;
+    // Extension lines
+    ctx.beginPath();
+    ctx.moveTo(obr.sx, obr.sy); ctx.lineTo(cx1, cy1);
+    ctx.moveTo(obr.sx + pdx, obr.sy + pdy); ctx.lineTo(cx2, cy2);
+    // Main angled dimension line
+    ctx.moveTo(cx1, cy1); ctx.lineTo(cx2, cy2);
+    ctx.stroke();
+
+    // Rotated blue text with crisp white pill
+    const dLabel = `${this.state.depthCm.toFixed(2).replace('.', ',')} cm`;
+    const mx = (cx1 + cx2) / 2, my = (cy1 + cy2) / 2;
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.rotate(ang);
+    ctx.font = 'bold 11px "Segoe UI", sans-serif';
+    const tw = ctx.measureText(dLabel).width + 8;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-tw / 2, -7, tw, 14);
     ctx.fillStyle = '#1d4ed8';
-    ctx.font = 'bold 10px "Segoe UI", sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(`Prof: ${this.state.depthCm.toFixed(1).replace('.', ',')} cm`, obr.sx + pdx / 2 + 8, otl.sy + pdy / 2 - 4);
+    ctx.textAlign = 'center';
+    ctx.fillText(dLabel, 0, 4);
+    ctx.restore();
     ctx.restore();
 
     // Draw all objects in physical Z-order: Fundo (back) -> Paredes -> Frente -> Recortes/Furos
