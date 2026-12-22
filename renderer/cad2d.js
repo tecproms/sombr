@@ -456,6 +456,7 @@ class BobBuilder {
       depthCm: 38.0,
       roundHalf: true,
       snapCm: 0.5,
+      amadeirado: { front: false, top: false, sides: false },
       objects: [] // { id, kind: 'wall'|'rect'|'circle'|'oval', isMdf: bool, name, x, y, w, h, cutDepthCm? }
     };
     if (this.canvas) this._bindEvents();
@@ -868,6 +869,21 @@ class BobBuilder {
       if (existing) existing.qty += p.qty;
       else grouped.push({ ...p });
     });
+
+    // Amadeirado (revestimento externo com medidas totais da caixa)
+    const am = s.amadeirado || {};
+    if (s.objects.length > 0 && (am.front || am.top || am.sides)) {
+      const bMinX = Math.min(...s.objects.map(o => o.x));
+      const bMaxX = Math.max(...s.objects.map(o => o.x + o.w));
+      const bMinY = Math.min(...s.objects.map(o => o.y));
+      const bMaxY = Math.max(...s.objects.map(o => o.y + o.h));
+      const totalW = r(bMaxX - bMinX);
+      const totalH = r(bMaxY - bMinY);
+      const totalD = r(s.depthCm);
+      if (am.front) grouped.push({ name: 'Amadeirado — Frente', qty: 1, w: totalW, h: totalH });
+      if (am.top) grouped.push({ name: 'Amadeirado — Cima (Tampo)', qty: 1, w: totalW, h: totalD });
+      if (am.sides) grouped.push({ name: 'Amadeirado — Laterais', qty: 2, w: totalD, h: totalH });
+    }
 
     const hasBack = s.objects.some(o => o.isMdf && (o.layer === 'back' || o.layer === 'both' || /fundo|traseira/i.test(o.name)));
     const totalAreaM2 = grouped.reduce((sum, p) => sum + (p.w * p.h * p.qty) / 10000, 0);

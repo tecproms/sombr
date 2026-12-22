@@ -1343,6 +1343,10 @@ function syncBobInputsFromState() {
   if ($('bobD')) $('bobD').value = s.depthCm;
   if ($('bobWood')) $('bobWood').value = Math.round(s.woodCm * 10);
   if ($('bobRoundHalf')) $('bobRoundHalf').checked = !!s.roundHalf;
+  const am = s.amadeirado || { front: false, top: false, sides: false };
+  if ($('chkAmadFront')) $('chkAmadFront').checked = !!am.front;
+  if ($('chkAmadTop')) $('chkAmadTop').checked = !!am.top;
+  if ($('chkAmadSides')) $('chkAmadSides').checked = !!am.sides;
 }
 
 function renderBobCutTableAndSel() {
@@ -1407,13 +1411,18 @@ function updateBobUI() {
 }
 
 if (bobBuilder) {
-  ['bobD', 'bobWood', 'bobRoundHalf'].forEach(id => {
+  ['bobD', 'bobWood', 'bobRoundHalf', 'chkAmadFront', 'chkAmadTop', 'chkAmadSides'].forEach(id => {
     const el = $(id);
     if (!el) return;
     const handler = () => {
       bobBuilder.state.depthCm = Math.max(8, parseFloat($('bobD').value) || 38);
       bobBuilder.state.woodCm = (parseFloat($('bobWood').value) || 15) / 10;
       bobBuilder.state.roundHalf = $('bobRoundHalf').checked;
+      bobBuilder.state.amadeirado = {
+        front: !!$('chkAmadFront')?.checked,
+        top: !!$('chkAmadTop')?.checked,
+        sides: !!$('chkAmadSides')?.checked
+      };
       updateBobUI();
     };
     el.addEventListener('input', handler);
