@@ -638,9 +638,10 @@
 
       <div class="card">
         <div class="card-title"><span>Adicionar Forma / Divisória</span></div>
-        <div class="grid-2" style="margin-bottom:8px;">
-          <div class="field"><label>Larg / Ø (cm)</label><input id="cadNewW" type="number" step="0.5" value="30" class="mono" /></div>
+        <div class="grid-3" style="margin-bottom:8px;">
+          <div class="field"><label>Larg (cm)</label><input id="cadNewW" type="number" step="0.5" value="30" class="mono" /></div>
           <div class="field"><label>Alt (cm)</label><input id="cadNewH" type="number" step="0.5" value="20" class="mono" /></div>
+          <div class="field"><label>Ø Fal (pol)</label><input id="cadNewPol" type="number" step="1" min="2" max="24" placeholder="8,10,12" class="mono" /></div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
           <button id="btnCadAddWallH" class="btn" style="font-size:11px;">➖ Divisória Horiz.</button>
@@ -668,6 +669,10 @@
           <div class="grid-2" style="margin-bottom:6px;">
             <div class="field"><label>Largura (cm)</label><input id="cadSelW" type="number" step="0.5" class="mono" /></div>
             <div class="field"><label>Altura (cm)</label><input id="cadSelH" type="number" step="0.5" class="mono" /></div>
+          </div>
+          <div id="cadSelPolWrap" class="field" style="margin-bottom:6px;display:none;">
+            <label>Diâmetro em Polegadas (ex: 6, 8, 10, 12, 15)</label>
+            <input id="cadSelPol" type="number" step="0.5" min="2" max="24" placeholder="Pol" class="mono" />
           </div>
           <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text);margin-bottom:8px;cursor:pointer;">
             <input id="cadSelIsMdf" type="checkbox" /> Contar como peça MDF no Plano de Corte
@@ -713,9 +718,9 @@
     </main>
   </div>
 
-  <script src="engine.js?v=20261222h"></script>
-  <script src="cad2d.js?v=20261222h"></script>
-  <script src="maxcut.js?v=20261222h"></script>
-  <script src="app.js?v=20261222h"></script>
+  <script src="engine.js?v=20261222i"></script>
+  <script src="cad2d.js?v=20261222i"></script>
+  <script src="maxcut.js?v=20261222i"></script>
+  <script src="app.js?v=20261222i"></script>
 </body>
 </html>

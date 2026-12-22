@@ -1358,6 +1358,13 @@ function renderBobCutTableAndSel() {
       if (document.activeElement !== $('cadSelW')) $('cadSelW').value = sel.w;
       if (document.activeElement !== $('cadSelH')) $('cadSelH').value = sel.h;
       $('cadSelIsMdf').checked = !!sel.isMdf;
+      if ($('cadSelPolWrap')) {
+        const isCirc = sel.kind === 'circle';
+        $('cadSelPolWrap').style.display = isCirc ? 'block' : 'none';
+        if (isCirc && document.activeElement !== $('cadSelPol')) {
+          $('cadSelPol').value = Math.round((sel.w / (2.54 * 0.91)) * 2) / 2;
+        }
+      }
     }
   }
 }
@@ -1404,8 +1411,14 @@ if (bobBuilder) {
   }
   if ($('btnCadAddCircle')) {
     $('btnCadAddCircle').addEventListener('click', () => {
-      const d = Math.max(2, parseFloat($('cadNewW').value) || 15);
-      bobBuilder.addObject({ kind: 'circle', isMdf: false, name: `Círculo Ø${d}`, x: 10, y: 42, w: d, h: d });
+      const pol = parseFloat($('cadNewPol')?.value);
+      if (Number.isFinite(pol) && pol > 0) {
+        const d = Math.round(pol * 2.54 * 0.91 * 10) / 10;
+        bobBuilder.addObject({ kind: 'circle', isMdf: false, name: `Falante ${pol}"`, x: 10, y: 42, w: d, h: d });
+      } else {
+        const d = Math.max(2, parseFloat($('cadNewW').value) || 15);
+        bobBuilder.addObject({ kind: 'circle', isMdf: false, name: `Círculo Ø${d}`, x: 10, y: 42, w: d, h: d });
+      }
     });
   }
   if ($('btnCadAddOval')) {
@@ -1433,6 +1446,22 @@ if (bobBuilder) {
     el.addEventListener('input', handler);
     el.addEventListener('change', handler);
   });
+
+  if ($('cadSelPol')) {
+    const polHandler = () => {
+      const sel = bobBuilder.getSelected();
+      const pol = parseFloat($('cadSelPol').value);
+      if (!sel || sel.kind !== 'circle' || !Number.isFinite(pol) || pol <= 0) return;
+      const d = Math.round(pol * 2.54 * 0.91 * 10) / 10;
+      sel.w = d;
+      sel.h = d;
+      sel.name = `Falante ${pol}"`;
+      bobBuilder.render();
+      renderBobCutTableAndSel();
+    };
+    $('cadSelPol').addEventListener('input', polHandler);
+    $('cadSelPol').addEventListener('change', polHandler);
+  }
 
   if ($('btnCadDup')) $('btnCadDup').addEventListener('click', () => bobBuilder.duplicateSelected());
   if ($('btnCadDel')) $('btnCadDel').addEventListener('click', () => bobBuilder.deleteSelected());
