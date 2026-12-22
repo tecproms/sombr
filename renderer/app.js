@@ -1310,124 +1310,71 @@ if (window.elisaDesktop) {
 }
 
 // ============================================================================
-// MÓDULO 3: CONSTRUTOR BOB / TRIO (CONTROLES & INTEGRAÇÃO COM PLANO DE CORTE)
+// MÓDULO 3: EDITOR CAD 2D LIVRE (CONTROLES & INTEGRAÇÃO COM PLANO DE CORTE)
 // ============================================================================
 const bobBuilder = ($('bobCanvas') && typeof BobBuilder !== 'undefined')
-  ? new BobBuilder($('bobCanvas'), () => renderBobCutTableAndFloors())
+  ? new BobBuilder($('bobCanvas'), () => renderBobCutTableAndSel())
   : null;
 
 function syncBobInputsFromState() {
   if (!bobBuilder) return;
   const s = bobBuilder.state;
-  if ($('bobW')) $('bobW').value = s.boxW;
-  if ($('bobH')) $('bobH').value = s.boxH;
-  if ($('bobD')) $('bobD').value = s.boxD;
+  if ($('bobD')) $('bobD').value = s.depthCm;
   if ($('bobWood')) $('bobWood').value = Math.round(s.woodCm * 10);
-  if ($('bobJoint')) $('bobJoint').value = s.boxJoint;
   if ($('bobRoundHalf')) $('bobRoundHalf').checked = !!s.roundHalf;
 }
 
-function renderBobCutTableAndFloors() {
+function renderBobCutTableAndSel() {
   if (!bobBuilder) return;
   const res = bobBuilder.computeCutList();
   if ($('bobSummary')) {
     $('bobSummary').textContent = `Área MDF: ${fmt(res.totalAreaM2, 2)} m² · ${res.list.reduce((a, p) => a + p.qty, 0)} peças`;
   }
   if ($('bobCutBody')) {
-    $('bobCutBody').innerHTML = res.list.map(p => {
-      const aM2 = (p.w * p.h * p.qty) / 10000;
-      return `
-        <tr>
-          <td style="font-family:sans-serif;font-weight:600;">${p.name}</td>
-          <td class="text-center">${p.qty}</td>
-          <td class="text-right">${fmt(p.w, 1)} cm</td>
-          <td class="text-right">${fmt(p.h, 1)} cm</td>
-          <td class="text-right" style="color:var(--cyan);">${fmt(aM2, 3)} m²</td>
-        </tr>`;
-    }).join('');
+    $('bobCutBody').innerHTML = res.list.length
+      ? res.list.map(p => {
+        const aM2 = (p.w * p.h * p.qty) / 10000;
+        return `
+          <tr>
+            <td style="font-family:sans-serif;font-weight:600;">${p.name}</td>
+            <td class="text-center">${p.qty}</td>
+            <td class="text-right">${fmt(p.w, 1)} cm</td>
+            <td class="text-right">${fmt(p.h, 1)} cm</td>
+            <td class="text-right" style="color:var(--cyan);">${fmt(aM2, 3)} m²</td>
+          </tr>`;
+      }).join('')
+      : '<tr><td colspan="5" class="text-center" style="color:var(--muted);">Clique em "📥 Puxar do Grave" ou adicione divisórias/formas</td></tr>';
   }
-  if ($('bobFloorsList')) {
-    $('bobFloorsList').innerHTML = bobBuilder.state.floors.map((fl, fi) => `
-      <div style="background:#080e18;border:1px solid var(--border);border-radius:6px;padding:8px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <input type="text" value="${fl.name}" onchange="bobUpdateFloor(${fi}, 'name', this.value)" style="font-weight:700;font-size:11px;padding:2px 6px;width:72%;" />
-          ${bobBuilder.state.floors.length > 1
-            ? `<button class="btn" style="padding:1px 6px;font-size:10px;" onclick="bobRemoveFloor(${fi})" title="Remover andar">✕</button>`
-            : '<span style="font-size:10px;color:var(--muted);">Base</span>'}
-        </div>
-        <div class="grid-3" style="margin-bottom:6px;">
-          <div class="field"><label>Alt Int (cm)</label><input type="number" step="0.5" value="${fl.hInt}" onchange="bobUpdateFloor(${fi}, 'hInt', parseFloat(this.value)||15)" class="mono" /></div>
-          <div class="field"><label>Colunas</label>
-            <select onchange="bobUpdateFloor(${fi}, 'cols', parseInt(this.value)||1)">
-              <option value="1" ${fl.cols === 1 ? 'selected' : ''}>1 Col</option>
-              <option value="2" ${fl.cols === 2 ? 'selected' : ''}>2 Cols</option>
-            </select>
-          </div>
-          <div class="field"><label>Duto L (cm)</label><input type="number" step="0.5" min="0" value="${fl.slotW || 0}" onchange="bobUpdateFloor(${fi}, 'slotW', parseFloat(this.value)||0)" class="mono" /></div>
-        </div>
-        <div style="display:flex;gap:4px;flex-wrap:wrap;">
-          <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="bobAddNiche(${fi}, 'round')">+ Falante</button>
-          <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="bobAddNiche(${fi}, 'oval69')">+ 6×9"</button>
-          <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="bobAddNiche(${fi}, 'corneta')">+ Corneta</button>
-          <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="bobAddNiche(${fi}, 'tweeter')">+ Tweeter</button>
-          <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="bobAddNiche(${fi}, 'player')">+ Player</button>
-          <button class="btn" style="padding:2px 6px;font-size:10px;color:var(--muted);" onclick="bobClearNiches(${fi})">Limpar</button>
-        </div>
-      </div>
-    `).join('');
+
+  // Selected object inspector
+  const sel = bobBuilder.getSelected();
+  if ($('cadSelFields')) {
+    $('cadSelFields').style.display = sel ? 'block' : 'none';
+    if ($('cadSelHint')) $('cadSelHint').textContent = sel ? sel.name : 'Clique no desenho';
+    if (sel) {
+      if (document.activeElement !== $('cadSelName')) $('cadSelName').value = sel.name;
+      if (document.activeElement !== $('cadSelX')) $('cadSelX').value = sel.x;
+      if (document.activeElement !== $('cadSelY')) $('cadSelY').value = sel.y;
+      if (document.activeElement !== $('cadSelW')) $('cadSelW').value = sel.w;
+      if (document.activeElement !== $('cadSelH')) $('cadSelH').value = sel.h;
+      $('cadSelIsMdf').checked = !!sel.isMdf;
+    }
   }
 }
 
 function updateBobUI() {
   if (!bobBuilder) return;
   bobBuilder.render();
-  renderBobCutTableAndFloors();
+  renderBobCutTableAndSel();
 }
 
-window.bobUpdateFloor = (fi, prop, val) => {
-  if (!bobBuilder || !bobBuilder.state.floors[fi]) return;
-  bobBuilder.state.floors[fi][prop] = val;
-  updateBobUI();
-};
-
-window.bobRemoveFloor = (fi) => {
-  if (!bobBuilder || bobBuilder.state.floors.length <= 1) return;
-  bobBuilder.state.floors.splice(fi, 1);
-  updateBobUI();
-};
-
-window.bobAddNiche = (fi, type) => {
-  if (!bobBuilder || !bobBuilder.state.floors[fi]) return;
-  const fl = bobBuilder.state.floors[fi];
-  const presets = {
-    round: { name: 'Falante', sizeCm: 18 },
-    oval69: { name: '6×9"', sizeCm: 22 },
-    corneta: { name: 'Corneta', sizeCm: 14 },
-    tweeter: { name: 'Tweeter', sizeCm: 11 },
-    player: { name: 'Player', sizeCm: 18 }
-  };
-  const info = presets[type] || { name: 'Furo', sizeCm: 14 };
-  const col = fl.cols === 2 ? (fl.niches.length % 2) : 0;
-  fl.niches.push({ col, name: info.name, type, sizeCm: info.sizeCm });
-  updateBobUI();
-};
-
-window.bobClearNiches = (fi) => {
-  if (!bobBuilder || !bobBuilder.state.floors[fi]) return;
-  bobBuilder.state.floors[fi].niches = [];
-  updateBobUI();
-};
-
 if (bobBuilder) {
-  ['bobW', 'bobH', 'bobD', 'bobWood', 'bobJoint', 'bobRoundHalf'].forEach(id => {
+  ['bobD', 'bobWood', 'bobRoundHalf'].forEach(id => {
     const el = $(id);
     if (!el) return;
     const handler = () => {
-      bobBuilder.state.boxW = Math.max(15, parseFloat($('bobW').value) || 46.5);
-      bobBuilder.state.boxH = Math.max(20, parseFloat($('bobH').value) || 75);
-      bobBuilder.state.boxD = Math.max(12, parseFloat($('bobD').value) || 38);
+      bobBuilder.state.depthCm = Math.max(8, parseFloat($('bobD').value) || 38);
       bobBuilder.state.woodCm = (parseFloat($('bobWood').value) || 15) / 10;
-      bobBuilder.state.boxJoint = $('bobJoint').value;
       bobBuilder.state.roundHalf = $('bobRoundHalf').checked;
       updateBobUI();
     };
@@ -1435,32 +1382,65 @@ if (bobBuilder) {
     el.addEventListener('change', handler);
   });
 
-  if ($('btnBobAddFloor')) {
-    $('btnBobAddFloor').addEventListener('click', () => {
-      const idx = bobBuilder.state.floors.length + 1;
-      bobBuilder.state.boxH = Math.round((bobBuilder.state.boxH + 22) * 2) / 2;
-      bobBuilder.state.floors.push({
-        id: 'andar_' + idx,
-        name: `Andar ${idx}`,
-        hInt: 20.0,
-        slotW: 0,
-        slotLen: 0,
-        cols: 1,
-        splitRatio: 0.55,
-        niches: [{ col: 0, name: 'Médio', type: 'round', sizeCm: 15 }]
-      });
-      syncBobInputsFromState();
-      updateBobUI();
-      showToast(`Andar ${idx} adicionado — laterais subiram para ${bobBuilder.state.boxH} cm!`);
+  // Add free-form shapes & MDF dividers
+  if ($('btnCadAddWallH')) {
+    $('btnCadAddWallH').addEventListener('click', () => {
+      const len = Math.max(2, parseFloat($('cadNewW').value) || 30);
+      bobBuilder.addObject({ kind: 'wall', isMdf: true, name: 'Divisória Horiz.', x: 5, y: 40, w: len, h: bobBuilder.state.woodCm });
+    });
+  }
+  if ($('btnCadAddWallV')) {
+    $('btnCadAddWallV').addEventListener('click', () => {
+      const len = Math.max(2, parseFloat($('cadNewH').value) || 30);
+      bobBuilder.addObject({ kind: 'wall', isMdf: true, name: 'Divisória Vert.', x: 15, y: 40, w: bobBuilder.state.woodCm, h: len });
+    });
+  }
+  if ($('btnCadAddRect')) {
+    $('btnCadAddRect').addEventListener('click', () => {
+      const w = Math.max(2, parseFloat($('cadNewW').value) || 18);
+      const h = Math.max(2, parseFloat($('cadNewH').value) || 14);
+      bobBuilder.addObject({ kind: 'rect', isMdf: false, name: 'Retângulo', x: 10, y: 42, w, h });
+    });
+  }
+  if ($('btnCadAddCircle')) {
+    $('btnCadAddCircle').addEventListener('click', () => {
+      const d = Math.max(2, parseFloat($('cadNewW').value) || 15);
+      bobBuilder.addObject({ kind: 'circle', isMdf: false, name: `Círculo Ø${d}`, x: 10, y: 42, w: d, h: d });
+    });
+  }
+  if ($('btnCadAddOval')) {
+    $('btnCadAddOval').addEventListener('click', () => {
+      bobBuilder.addObject({ kind: 'oval', isMdf: false, name: '6×9"', x: 10, y: 42, w: 22, h: 15 });
     });
   }
 
+  // Live edit selected object fields
+  ['cadSelName', 'cadSelX', 'cadSelY', 'cadSelW', 'cadSelH', 'cadSelIsMdf'].forEach(id => {
+    const el = $(id);
+    if (!el) return;
+    const handler = () => {
+      const sel = bobBuilder.getSelected();
+      if (!sel) return;
+      sel.name = $('cadSelName').value || sel.name;
+      sel.x = parseFloat($('cadSelX').value) || 0;
+      sel.y = parseFloat($('cadSelY').value) || 0;
+      sel.w = Math.max(0.5, parseFloat($('cadSelW').value) || sel.w);
+      sel.h = Math.max(0.5, parseFloat($('cadSelH').value) || sel.h);
+      sel.isMdf = $('cadSelIsMdf').checked;
+      bobBuilder.render();
+      renderBobCutTableAndSel();
+    };
+    el.addEventListener('input', handler);
+    el.addEventListener('change', handler);
+  });
+
+  if ($('btnCadDup')) $('btnCadDup').addEventListener('click', () => bobBuilder.duplicateSelected());
+  if ($('btnCadDel')) $('btnCadDel').addEventListener('click', () => bobBuilder.deleteSelected());
+
   if ($('btnBobReset')) {
     $('btnBobReset').addEventListener('click', () => {
-      bobBuilder.state = BobBuilder.createDefaultBob4Vias();
-      syncBobInputsFromState();
-      updateBobUI();
-      showToast('Modelo Bob 4 Vias restaurado!');
+      bobBuilder.clearAll();
+      showToast('Prancheta limpa!');
     });
   }
 
@@ -1468,20 +1448,9 @@ if (bobBuilder) {
     $('btnBobFromGrave').addEventListener('click', () => {
       const c = uiState.lastCalc;
       if (!c) return showToast('Calcule um grave no Projeto Acústico primeiro!');
-      bobBuilder.state.boxW = c.cfg.boxW;
-      bobBuilder.state.boxD = c.dBotExt;
-      bobBuilder.state.woodCm = c.cfg.woodCm;
-      bobBuilder.state.boxJoint = c.cfg.boxJoint || 'sides_over';
-      const graveHInt = Math.max(15, c.cfg.boxH - 2 * c.cfg.woodCm);
-      bobBuilder.state.floors[0].hInt = Math.round(graveHInt * 2) / 2;
-      bobBuilder.state.floors[0].slotW = (c.cfg.boxType !== 'sealed' && c.cfg.portType === 'slot') ? c.cfg.slotW : 0;
-      bobBuilder.state.floors[0].slotLen = Math.min(c.dBotExt - 4, c.portLengthCm || 20);
-      bobBuilder.state.floors[0].niches = [{ col: 0, name: `Grave ${c.cfg.diam}"`, type: 'round', sizeCm: c.cfg.diam * 2.54 * 0.91 }];
-      const otherH = bobBuilder.state.floors.slice(1).reduce((s, f) => s + f.hInt, 0);
-      bobBuilder.state.boxH = Math.round((graveHInt + otherH + (bobBuilder.state.floors.length + 1) * c.cfg.woodCm) * 2) / 2;
+      bobBuilder.importFromGrave(c);
       syncBobInputsFromState();
-      updateBobUI();
-      showToast('Medidas do Grave importadas para o Construtor Bob!');
+      showToast('Desenho exato do Grave importado! Clique nas peças para editar ou puxar.');
     });
   }
 
@@ -1489,22 +1458,23 @@ if (bobBuilder) {
     $('btnBobSavePng').addEventListener('click', () => {
       const a = document.createElement('a');
       a.href = $('bobCanvas').toDataURL('image/png');
-      a.download = getSuggestedFileName('png', 'SomBR_Bob_CAD');
+      a.download = getSuggestedFileName('png', 'SomBR_CAD_Livre');
       a.click();
-      showToast('Desenho da Torre Bob salvo (PNG)!');
+      showToast('Desenho CAD salvo (PNG)!');
     });
   }
 
   if ($('btnBobToMaxCut')) {
     $('btnBobToMaxCut').addEventListener('click', () => {
       const res = bobBuilder.computeCutList();
+      if (!res.list.length) return showToast('Adicione peças MDF no desenho primeiro!');
       mcPieces = res.list.map(p => ({ name: p.name, qty: p.qty, w: p.w, h: p.h }));
       const thickId = `mdf${Math.round(bobBuilder.state.woodCm * 10)}`;
       if ($('mcSheetPreset') && materialsCatalog.some(m => m.id === thickId)) {
         $('mcSheetPreset').value = thickId;
       }
       switchModule('maxcut');
-      showToast('Todas as peças da Torre Bob enviadas para o Plano de Corte!');
+      showToast('Todas as peças MDF do CAD enviadas para o Plano de Corte!');
     });
   }
 

@@ -609,22 +609,15 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MÓDULO 3: CONSTRUTOR BOB / TRIO (CAD 2D INTERATIVO -> PLANO DE CORTE) -->
+  <!-- MÓDULO 3: EDITOR CAD 2D LIVRE (ESTILO CORELDRAW -> PLANO DE CORTE)    -->
   <!-- ===================================================================== -->
   <div id="mod-bob" class="workspace hidden">
     <aside class="sidebar">
       <div class="card">
-        <div class="card-title">
-          <span>Torre Bob / Trio (Medidas Externas)</span>
-        </div>
+        <div class="card-title"><span>Prancheta CAD Livre</span></div>
         <div style="display:flex;gap:6px;margin-bottom:8px;">
-          <button id="btnBobFromGrave" class="btn" style="flex:1;font-size:11px;" title="Puxar largura, profundidade, MDF e duto do Projeto Acústico">📥 Puxar do Grave</button>
-          <button id="btnBobReset" class="btn" style="font-size:11px;" title="Restaurar modelo Bob 4 Vias">↺ Bob 4 Vias</button>
-        </div>
-        <div class="grid-3" style="margin-bottom:8px;">
-          <div class="field"><label>Larg (cm)</label><input id="bobW" type="number" step="0.5" value="46.5" class="mono" /></div>
-          <div class="field"><label>Alt Total</label><input id="bobH" type="number" step="0.5" value="75" class="mono" /></div>
-          <div class="field"><label>Prof (cm)</label><input id="bobD" type="number" step="0.5" value="38" class="mono" /></div>
+          <button id="btnBobFromGrave" class="btn btn-primary" style="flex:1;font-size:11px;" title="Importa exatamente o desenho do grave do Projeto Acústico">📥 Puxar do Grave</button>
+          <button id="btnBobReset" class="btn" style="font-size:11px;" title="Limpar toda a prancheta">🆕 Limpar</button>
         </div>
         <div class="grid-2" style="margin-bottom:8px;">
           <div class="field">
@@ -636,13 +629,7 @@
               <option value="25">MDF 25mm</option>
             </select>
           </div>
-          <div class="field">
-            <label>Encaixe</label>
-            <select id="bobJoint">
-              <option value="sides_over" selected>Laterais passando</option>
-              <option value="top_over">Tampo/Base passando</option>
-            </select>
-          </div>
+          <div class="field"><label>Profundidade (cm)</label><input id="bobD" type="number" step="0.5" value="38" class="mono" /></div>
         </div>
         <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--cyan);cursor:pointer;">
           <input id="bobRoundHalf" type="checkbox" checked /> Arredondar corte de 0,5 em 0,5 cm
@@ -650,29 +637,64 @@
       </div>
 
       <div class="card">
-        <div class="card-title">
-          <span>Andares / Câmaras (de baixo p/ cima)</span>
-          <button id="btnBobAddFloor" class="btn btn-primary" style="padding:2px 8px;font-size:10px;">+ Andar</button>
+        <div class="card-title"><span>Adicionar Forma / Divisória</span></div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <div class="field"><label>Larg / Ø (cm)</label><input id="cadNewW" type="number" step="0.5" value="30" class="mono" /></div>
+          <div class="field"><label>Alt (cm)</label><input id="cadNewH" type="number" step="0.5" value="20" class="mono" /></div>
         </div>
-        <div id="bobFloorsList" style="display:flex;flex-direction:column;gap:8px;max-height:430px;overflow-y:auto;"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <button id="btnCadAddWallH" class="btn" style="font-size:11px;">➖ Divisória Horiz.</button>
+          <button id="btnCadAddWallV" class="btn" style="font-size:11px;">│ Divisória Vert.</button>
+          <button id="btnCadAddRect" class="btn" style="font-size:11px;">⬜ Quadrado / Ret.</button>
+          <button id="btnCadAddCircle" class="btn" style="font-size:11px;">⭕ Círculo / Falante</button>
+          <button id="btnCadAddOval" class="btn" style="font-size:11px;grid-column:span 2;">🥚 Oval 6×9" (22×15 cm)</button>
+        </div>
+      </div>
+
+      <div class="card" id="cadSelCard">
+        <div class="card-title">
+          <span>Objeto Selecionado</span>
+          <span id="cadSelHint" style="font-size:10px;color:var(--muted);">Clique no desenho</span>
+        </div>
+        <div id="cadSelFields" style="display:none;">
+          <div class="field" style="margin-bottom:6px;">
+            <label>Nome da Peça</label>
+            <input id="cadSelName" type="text" />
+          </div>
+          <div class="grid-2" style="margin-bottom:6px;">
+            <div class="field"><label>Pos X (cm)</label><input id="cadSelX" type="number" step="0.5" class="mono" /></div>
+            <div class="field"><label>Pos Y (cm)</label><input id="cadSelY" type="number" step="0.5" class="mono" /></div>
+          </div>
+          <div class="grid-2" style="margin-bottom:6px;">
+            <div class="field"><label>Largura (cm)</label><input id="cadSelW" type="number" step="0.5" class="mono" /></div>
+            <div class="field"><label>Altura (cm)</label><input id="cadSelH" type="number" step="0.5" class="mono" /></div>
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text);margin-bottom:8px;cursor:pointer;">
+            <input id="cadSelIsMdf" type="checkbox" /> Contar como peça MDF no Plano de Corte
+          </label>
+          <div style="display:flex;gap:6px;">
+            <button id="btnCadDup" class="btn" style="flex:1;font-size:11px;">📋 Duplicar</button>
+            <button id="btnCadDel" class="btn" style="flex:1;font-size:11px;border-color:var(--red);color:var(--red);">🗑️ Apagar</button>
+          </div>
+        </div>
       </div>
     </aside>
 
     <main class="main-area">
       <section class="card">
         <div class="card-title">
-          <span>Desenho Técnico Interativo — Construtor Bob (Arraste as divisórias)</span>
+          <span>Desenho CAD 2D Livre (Clique, Arraste e Redimensione)</span>
           <div style="display:flex;align-items:center;gap:8px;">
             <span id="bobSummary" class="mono" style="color:var(--cyan);font-size:11px;">Área: 0,00 m²</span>
             <button id="btnBobSavePng" class="btn" style="padding:3px 9px;font-size:11px;">📷 Salvar PNG</button>
             <button id="btnBobToMaxCut" class="btn btn-primary" style="padding:3px 10px;font-size:11px;">🪚 Enviar p/ Plano de Corte →</button>
           </div>
         </div>
-        <canvas id="bobCanvas" style="height:490px;background:#ffffff;border-radius:6px;"></canvas>
+        <canvas id="bobCanvas" style="height:500px;background:#ffffff;border-radius:6px;"></canvas>
       </section>
 
       <section class="card">
-        <div class="card-title"><span>Lista de Corte Automática da Torre (com desconto exato do MDF)</span></div>
+        <div class="card-title"><span>Lista de Corte Automática (Peças MDF do Desenho)</span></div>
         <div style="overflow-x:auto;max-height:240px;overflow-y:auto;">
           <table>
             <thead>
@@ -691,9 +713,9 @@
     </main>
   </div>
 
-  <script src="engine.js?v=20261222e"></script>
-  <script src="cad2d.js?v=20261222e"></script>
-  <script src="maxcut.js?v=20261222e"></script>
-  <script src="app.js?v=20261222e"></script>
+  <script src="engine.js?v=20261222f"></script>
+  <script src="cad2d.js?v=20261222f"></script>
+  <script src="maxcut.js?v=20261222f"></script>
+  <script src="app.js?v=20261222f"></script>
 </body>
 </html>

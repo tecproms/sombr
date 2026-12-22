@@ -435,57 +435,190 @@ class Cad2DViewer {
 }
 
 // ============================================================================
-// SomBR — Construtor Modular Bob / Trio (CAD 2D Interativo estilo CorelDRAW)
+// SomBR — Editor CAD 2D Livre (Estilo CorelDRAW -> Plano de Corte MDF)
 // ============================================================================
 class BobBuilder {
   constructor(canvas, onChange) {
     this.canvas = canvas;
     this.onChange = onChange || (() => {});
-    this.dragTarget = null;
-    this.hitZones = [];
-    this.lastGeom = null;
-    this.state = BobBuilder.createDefaultBob4Vias();
+    this.selectedId = null;
+    this.dragMode = null; // 'move' | 'resize-r' | 'resize-l' | 'resize-t' | 'resize-b' | 'resize-br'
+    this.dragStart = null;
+    this.lastView = null;
+    this.nextId = 1;
+    this.state = {
+      woodCm: 1.5,
+      depthCm: 38.0,
+      roundHalf: true,
+      snapCm: 0.5,
+      objects: [] // { id, kind: 'wall'|'rect'|'circle'|'oval', isMdf: bool, name, x, y, w, h, cutDepthCm? }
+    };
     if (this.canvas) this._bindEvents();
   }
 
-  static createDefaultBob4Vias() {
-    return {
-      boxW: 46.5,
-      boxH: 75.0,
-      boxD: 38.0,
-      woodCm: 1.5,
-      boxJoint: 'sides_over',
-      roundHalf: true,
-      floors: [
-        {
-          id: 'grave',
-          name: 'Câmara Grave',
-          hInt: 33.0,
-          slotW: 5.0,
-          slotLen: 24.0,
-          cols: 1,
-          splitRatio: 0.60,
-          niches: [
-            { col: 0, name: 'Grave 12"', type: 'round', sizeCm: 28.0 }
-          ]
-        },
-        {
-          id: 'medio_agudo',
-          name: 'Médio / Driver / Tweeter',
-          hInt: 37.5,
-          slotW: 0,
-          slotLen: 0,
-          cols: 2,
-          splitRatio: 0.58,
-          niches: [
-            { col: 0, name: 'Player 1-DIN', type: 'player', sizeCm: 18.0 },
-            { col: 0, name: 'Médio 6"', type: 'round', sizeCm: 15.0 },
-            { col: 1, name: 'Corneta', type: 'corneta', sizeCm: 14.0 },
-            { col: 1, name: 'Tweeter', type: 'tweeter', sizeCm: 11.0 }
-          ]
-        }
-      ]
+  uid() { return 'obj_' + (this.nextId++); }
+
+  snap(v) {
+    const step = this.state.snapCm || 0.5;
+    return Math.round(v / step) * step;
+  }
+
+  clearAll() {
+    this.state.objects = [];
+    this.selectedId = null;
+    this.render();
+    this.onChange();
+  }
+
+  getSelected() {
+    return this.state.objects.find(o => o.id === this.selectedId) || null;
+  }
+
+  addObject(obj) {
+    const item = {
+      id: this.uid(),
+      kind: obj.kind || 'wall',
+      isMdf: obj.isMdf !== undefined ? obj.isMdf : (obj.kind === 'wall'),
+      name: obj.name || 'Peça',
+      x: this.snap(obj.x ?? 10),
+      y: this.snap(obj.y ?? 10),
+      w: Math.max(0.5, obj.w ?? 20),
+      h: Math.max(0.5, obj.h ?? 20),
+      cutDepthCm: obj.cutDepthCm || null // null = uses state.depthCm; for front/back panels uses w x h directly
     };
+    this.state.objects.push(item);
+    this.selectedId = item.id;
+    this.render();
+    this.onChange();
+    return item;
+  }
+
+  duplicateSelected() {
+    const sel = this.getSelected();
+    if (!sel) return null;
+    return this.addObject({ ...sel, x: sel.x + 3, y: sel.y + 3, name: sel.name });
+  }
+
+  deleteSelected() {
+    if (!this.selectedId) return;
+    this.state.objects = this.state.objects.filter(o => o.id !== this.selectedId);
+    this.selectedId = null;
+    this.render();
+    this.onChange();
+  }
+
+  // Import EXACTLY the Grave box from Projeto Acústico (nothing pre-built on top!)
+  importFromGrave(calc) {
+    if (!calc) return;
+    const cfg = calc.cfg;
+    const t = cfg.woodCm;
+    const bw = cfg.boxW;
+    const bh = cfg.boxH;
+    const bd = calc.dBotExt;
+    const sidesOver = cfg.boxJoint === 'sides_over';
+
+    this.state.woodCm = t;
+    this.state.depthCm = bd;
+    this.state.objects = [];
+    this.selectedId = null;
+
+    // Origin (x=0, y=0) = bottom-left of the grave box (y grows UPWARD in cm!)
+    if (sidesOver) {
+      this.state.objects.push({ id: this.uid(), kind: 'wall', isMdf: true, name: 'Lateral Esq', x: 0, y: 0, w: t, h: bh });
+      this.state.objects.push({ id: this.uid(), kind: 'wall', isMdf: true, name: 'Lateral Dir', x: bw - t, y: 0, w: t, h: bh });
+      this.state.objects.push({ id: this.uid(), kind: 'wall', isMdf: true, name: 'Base (Inferior)', x: t, y: 0, w: bw - 2 * t, h: t });
+      this.state.objects.push({ id: this.uid(), kind: 'wall', isMdf: true, name: 'Tampo (Superior)', x: t, y: bh - t, w: bw - 2 * t, h: t });
+    } else {
+      this.state.objects.push({ id: this.uid(), kind: 'wall', isMdf: true, name: 'Base (Inferior)', x: 0, y: 0, w: bw, h: t });
+      this.state.objects.push({ id: this.uid(), kind: 'wall', isMdf: true, name: 'Tampo (Superior)', x: 0, y: bh - t, w: bw, h: t });
+      this.state.objects.push({ id: this.uid(), kind: 'wall', isMdf: true, name: 'Lateral Esq', x: 0, y: t, w: t, h: bh - 2 * t });
+      this.state.objects.push({ id: this.uid(), kind: 'wall', isMdf: true, name: 'Lateral Dir', x: bw - t, y: t, w: t, h: bh - 2 * t });
+    }
+
+    // Slot port divider if duto régua
+    let baffleW = bw - 2 * t;
+    if (cfg.boxType !== 'sealed' && cfg.portType === 'slot' && cfg.slotW > 0) {
+      const divX = bw - t - cfg.slotW - t;
+      this.state.objects.push({
+        id: this.uid(), kind: 'wall', isMdf: true, name: 'Duto Régua',
+        x: divX, y: t, w: t, h: bh - 2 * t,
+        cutDepthCm: Math.min(bd - 2 * t, calc.portLengthCm || 20)
+      });
+      baffleW = bw - 2 * t - cfg.slotW - t;
+    }
+
+    // Speaker cutout(s)
+    const is6x9 = Math.abs(cfg.diam - 7.5) < 0.05;
+    const cutDiam = Math.round(cfg.diam * 2.54 * 0.91 * 10) / 10;
+    const qty = Math.max(1, cfg.qty || 1);
+    const isVert = qty > 1 && (bh > bw || is6x9);
+    const gapCm = Number.isFinite(cfg.spkGapCm) ? cfg.spkGapCm : 8;
+
+    for (let i = 0; i < qty; i++) {
+      const sw = is6x9 ? 22.0 : cutDiam;
+      const sh = is6x9 ? 15.0 : cutDiam;
+      let cx, cy;
+      if (isVert) {
+        cx = t + baffleW / 2;
+        if (qty === 2) {
+          cy = bh / 2 + (i === 0 ? (sh / 2 + gapCm / 2) : -(sh / 2 + gapCm / 2));
+        } else {
+          cy = t + ((bh - 2 * t) / qty) * (i + 0.5);
+        }
+      } else {
+        cx = t + (baffleW / qty) * (i + 0.5);
+        cy = bh / 2;
+      }
+      this.state.objects.push({
+        id: this.uid(),
+        kind: is6x9 ? 'oval' : 'circle',
+        isMdf: false,
+        name: is6x9 ? '6×9"' : `Falante ${cfg.diam}"`,
+        x: this.snap(cx - sw / 2),
+        y: this.snap(cy - sh / 2),
+        w: sw,
+        h: sh
+      });
+    }
+
+    this.render();
+    this.onChange();
+  }
+
+  // World (cm, y-up) <-> Screen (px, y-down)
+  _computeView(W, H) {
+    const objs = this.state.objects;
+    let minX = 0, minY = 0, maxX = 60, maxY = 80;
+    if (objs.length > 0) {
+      minX = Math.min(0, ...objs.map(o => o.x));
+      minY = Math.min(0, ...objs.map(o => o.y));
+      maxX = Math.max(minX + 40, ...objs.map(o => o.x + o.w));
+      maxY = Math.max(minY + 40, ...objs.map(o => o.y + o.h));
+    }
+    const padCm = 14;
+    const spanX = (maxX - minX) + padCm * 2;
+    const spanY = (maxY - minY) + padCm * 2;
+    const scale = Math.min((W - 40) / spanX, (H - 40) / spanY);
+    const ox = (W - (maxX - minX) * scale) / 2 - minX * scale;
+    const oy = (H + (maxY - minY) * scale) / 2 + minY * scale;
+    return { scale, ox, oy, minX, minY, maxX, maxY };
+  }
+
+  toScreen(wx, wy, v) { return { sx: v.ox + wx * v.scale, sy: v.oy - wy * v.scale }; }
+  toWorld(sx, sy, v) { return { wx: (sx - v.ox) / v.scale, wy: (v.oy - sy) / v.scale }; }
+
+  _getHandles(o, v) {
+    const p1 = this.toScreen(o.x, o.y + o.h, v); // top-left
+    const p2 = this.toScreen(o.x + o.w, o.y, v); // bottom-right
+    const cx = (p1.sx + p2.sx) / 2;
+    const cy = (p1.sy + p2.sy) / 2;
+    return [
+      { mode: 'resize-t', sx: cx, sy: p1.sy, cursor: 'ns-resize' },
+      { mode: 'resize-b', sx: cx, sy: p2.sy, cursor: 'ns-resize' },
+      { mode: 'resize-l', sx: p1.sx, sy: cy, cursor: 'ew-resize' },
+      { mode: 'resize-r', sx: p2.sx, sy: cy, cursor: 'ew-resize' },
+      { mode: 'resize-br', sx: p2.sx, sy: p2.sy, cursor: 'nwse-resize' }
+    ];
   }
 
   _bindEvents() {
@@ -495,163 +628,140 @@ class BobBuilder {
     };
 
     this.canvas.addEventListener('mousedown', (e) => {
+      if (!this.lastView) return;
+      const v = this.lastView;
       const { mx, my } = getPos(e);
-      for (const z of this.hitZones) {
-        if (mx >= z.x1 && mx <= z.x2 && my >= z.y1 && my <= z.y2) {
-          this.dragTarget = { ...z, startX: mx, startY: my };
-          return;
+
+      // 1. Check resize handles of currently selected object
+      const sel = this.getSelected();
+      if (sel) {
+        for (const h of this._getHandles(sel, v)) {
+          if (Math.hypot(mx - h.sx, my - h.sy) <= 8) {
+            this.dragMode = h.mode;
+            this.dragStart = { mx, my, orig: { ...sel } };
+            return;
+          }
         }
       }
+
+      // 2. Hit test objects (top-most first)
+      const { wx, wy } = this.toWorld(mx, my, v);
+      const tol = 6 / v.scale;
+      let hit = null;
+      for (let i = this.state.objects.length - 1; i >= 0; i--) {
+        const o = this.state.objects[i];
+        if (wx >= o.x - tol && wx <= o.x + o.w + tol && wy >= o.y - tol && wy <= o.y + o.h + tol) {
+          hit = o;
+          break;
+        }
+      }
+      this.selectedId = hit ? hit.id : null;
+      if (hit) {
+        this.dragMode = 'move';
+        this.dragStart = { mx, my, orig: { ...hit } };
+      } else {
+        this.dragMode = null;
+      }
+      this.render();
+      this.onChange();
     });
 
     this.canvas.addEventListener('mousemove', (e) => {
+      if (!this.lastView) return;
+      const v = this.lastView;
       const { mx, my } = getPos(e);
-      if (!this.dragTarget || !this.lastGeom) {
+
+      if (!this.dragMode || !this.dragStart) {
+        const sel = this.getSelected();
         let cursor = 'default';
-        for (const z of this.hitZones) {
-          if (mx >= z.x1 && mx <= z.x2 && my >= z.y1 && my <= z.y2) {
-            cursor = z.kind === 'shelf' ? 'ns-resize' : 'ew-resize';
-            break;
+        if (sel) {
+          for (const h of this._getHandles(sel, v)) {
+            if (Math.hypot(mx - h.sx, my - h.sy) <= 8) { cursor = h.cursor; break; }
           }
         }
         this.canvas.style.cursor = cursor;
         return;
       }
 
-      const { scale, wInt } = this.lastGeom;
-      if (this.dragTarget.kind === 'shelf') {
-        const dyCm = (this.dragTarget.startY - my) / scale;
-        const fi = this.dragTarget.floorIdx;
-        const fBot = this.state.floors[fi];
-        const fTop = this.state.floors[fi + 1];
-        if (fBot && fTop) {
-          const totalPair = this.dragTarget.origBotH + this.dragTarget.origTopH;
-          let newBot = Math.max(8, Math.min(totalPair - 8, this.dragTarget.origBotH + dyCm));
-          newBot = Math.round(newBot * 2) / 2;
-          fBot.hInt = newBot;
-          fTop.hInt = Math.round((totalPair - newBot) * 2) / 2;
-          this.render();
-          this.onChange();
-        }
-      } else if (this.dragTarget.kind === 'vdiv') {
-        const dxCm = (mx - this.dragTarget.startX) / scale;
-        const fl = this.state.floors[this.dragTarget.floorIdx];
-        if (fl && wInt > 10) {
-          const usableW = wInt - this.state.woodCm;
-          const origLeft = this.dragTarget.origRatio * usableW;
-          const newLeft = Math.max(8, Math.min(usableW - 8, origLeft + dxCm));
-          fl.splitRatio = Math.max(0.2, Math.min(0.8, newLeft / usableW));
-          this.render();
-          this.onChange();
-        }
+      const sel = this.getSelected();
+      if (!sel) return;
+      const dxCm = (mx - this.dragStart.mx) / v.scale;
+      const dyCm = (this.dragStart.my - my) / v.scale;
+      const o = this.dragStart.orig;
+
+      if (this.dragMode === 'move') {
+        sel.x = this.snap(o.x + dxCm);
+        sel.y = this.snap(o.y + dyCm);
+      } else if (this.dragMode === 'resize-t') {
+        sel.h = Math.max(0.5, this.snap(o.h + dyCm));
+      } else if (this.dragMode === 'resize-b') {
+        const newH = Math.max(0.5, this.snap(o.h - dyCm));
+        sel.y = this.snap(o.y + (o.h - newH));
+        sel.h = newH;
+      } else if (this.dragMode === 'resize-r') {
+        sel.w = Math.max(0.5, this.snap(o.w + dxCm));
+      } else if (this.dragMode === 'resize-l') {
+        const newW = Math.max(0.5, this.snap(o.w - dxCm));
+        sel.x = this.snap(o.x + (o.w - newW));
+        sel.w = newW;
+      } else if (this.dragMode === 'resize-br') {
+        sel.w = Math.max(0.5, this.snap(o.w + dxCm));
+        const newH = Math.max(0.5, this.snap(o.h - dyCm));
+        sel.y = this.snap(o.y + (o.h - newH));
+        sel.h = newH;
       }
+      this.render();
+      this.onChange();
     });
 
-    const endDrag = () => { this.dragTarget = null; };
-    window.addEventListener('mouseup', endDrag);
-  }
+    window.addEventListener('mouseup', () => {
+      this.dragMode = null;
+      this.dragStart = null;
+    });
 
-  syncFloorHeights() {
-    const s = this.state;
-    const t = s.woodCm;
-    const numShelves = Math.max(0, s.floors.length - 1);
-    const availH = Math.max(10, s.boxH - 2 * t - numShelves * t);
-    if (s.floors.length === 1) {
-      s.floors[0].hInt = Math.round(availH * 2) / 2;
-      return;
-    }
-    let usedBelow = 0;
-    for (let i = 0; i < s.floors.length - 1; i++) {
-      s.floors[i].hInt = Math.max(6, Math.min(availH - 6 * (s.floors.length - 1 - i), s.floors[i].hInt));
-      usedBelow += s.floors[i].hInt;
-    }
-    const topFloor = s.floors[s.floors.length - 1];
-    topFloor.hInt = Math.max(6, Math.round((availH - usedBelow) * 10) / 10);
+    window.addEventListener('keydown', (e) => {
+      if (!this.selectedId) return;
+      const tag = (document.activeElement?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        this.deleteSelected();
+      }
+    });
   }
 
   computeCutList() {
-    this.syncFloorHeights();
     const s = this.state;
     const t = s.woodCm;
     const r = v => s.roundHalf ? Math.round(v * 2) / 2 : Math.round(v * 10) / 10;
-    const wInt = Math.max(4, s.boxW - 2 * t);
-    const hIntTotal = Math.max(4, s.boxH - 2 * t);
-    const dInt = Math.max(4, s.boxD - 2 * t);
-    const sidesOver = s.boxJoint === 'sides_over';
-
     const list = [];
-    list.push({ name: 'Laterais (Torre)', qty: 2, w: r(s.boxD), h: r(sidesOver ? s.boxH : hIntTotal) });
-    list.push({ name: 'Tampo (Superior)', qty: 1, w: r(sidesOver ? wInt : s.boxW), h: r(s.boxD) });
-    list.push({ name: 'Base (Inferior)', qty: 1, w: r(sidesOver ? wInt : s.boxW), h: r(s.boxD) });
-    list.push({ name: 'Fundo (Traseira)', qty: 1, w: r(wInt), h: r(hIntTotal) });
 
-    // Horizontal shelves between floors
-    if (s.floors.length > 1) {
-      list.push({
-        name: 'Prateleira Divisória (Andares)',
-        qty: s.floors.length - 1,
-        w: r(wInt),
-        h: r(dInt)
-      });
-    }
-
-    // Per-floor baffles, vertical dividers, and slot ports
-    s.floors.forEach((fl, idx) => {
-      const tag = fl.name || `Andar ${idx + 1}`;
-      const slotW = Math.max(0, Number(fl.slotW) || 0);
-      const baffleW = Math.max(4, wInt - slotW);
-      list.push({ name: `Frente — ${tag}`, qty: 1, w: r(baffleW), h: r(fl.hInt) });
-
-      if (slotW > 0) {
-        const slotLen = Math.max(4, Math.min(dInt - 2, Number(fl.slotLen) || 20));
-        list.push({ name: `Duto Régua — ${tag}`, qty: 1, w: r(fl.hInt), h: r(slotLen) });
-      }
-      if (fl.cols === 2) {
-        list.push({ name: `Divisória Vertical — ${tag}`, qty: 1, w: r(dInt), h: r(fl.hInt) });
+    s.objects.forEach(o => {
+      if (!o.isMdf) return;
+      if (o.kind === 'wall') {
+        // Wall/divider: length is the longer of (w, h), width is depthCm (or cutDepthCm)
+        const len = Math.max(o.w, o.h);
+        const depth = o.cutDepthCm || s.depthCm;
+        list.push({ name: o.name, qty: 1, w: r(depth), h: r(len) });
+      } else {
+        // Front / Back panel MDF rectangle: exact w x h
+        list.push({ name: o.name, qty: 1, w: r(o.w), h: r(o.h) });
       }
     });
 
-    const totalAreaM2 = list.reduce((sum, p) => sum + (p.w * p.h * p.qty) / 10000, 0);
-    return { list, totalAreaM2, wInt, hIntTotal, dInt };
-  }
+    // Group identical pieces (same name + w + h)
+    const grouped = [];
+    list.forEach(p => {
+      const existing = grouped.find(g => g.name === p.name && g.w === p.w && g.h === p.h);
+      if (existing) existing.qty += p.qty;
+      else grouped.push({ ...p });
+    });
 
-  drawDimLine(ctx, x1, y1, x2, y2, text, pos) {
-    ctx.save();
-    ctx.strokeStyle = '#2563eb';
-    ctx.fillStyle = '#1d4ed8';
-    ctx.lineWidth = 1;
-    ctx.font = 'bold 10px "Segoe UI", sans-serif';
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-
-    const tick = 4;
-    if (Math.abs(y1 - y2) < 1) {
-      ctx.beginPath();
-      ctx.moveTo(x1, y1 - tick); ctx.lineTo(x1, y1 + tick);
-      ctx.moveTo(x2, y2 - tick); ctx.lineTo(x2, y2 + tick);
-      ctx.stroke();
-      ctx.textAlign = 'center';
-      ctx.fillText(text, (x1 + x2) / 2, pos === 'top' ? y1 - 5 : y1 + 12);
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(x1 - tick, y1); ctx.lineTo(x1 + tick, y1);
-      ctx.moveTo(x2 - tick, y2); ctx.lineTo(x2 + tick, y2);
-      ctx.stroke();
-      ctx.save();
-      ctx.translate(pos === 'left' ? x1 - 7 : x1 + 11, (y1 + y2) / 2);
-      ctx.rotate(-Math.PI / 2);
-      ctx.textAlign = 'center';
-      ctx.fillText(text, 0, 0);
-      ctx.restore();
-    }
-    ctx.restore();
+    const totalAreaM2 = grouped.reduce((sum, p) => sum + (p.w * p.h * p.qty) / 10000, 0);
+    return { list: grouped, totalAreaM2 };
   }
 
   render() {
     if (!this.canvas) return;
-    this.syncFloorHeights();
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0) return;
 
@@ -665,182 +775,130 @@ class BobBuilder {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, W, H);
 
-    const s = this.state;
-    const t = s.woodCm;
-    const padL = 74, padR = 54, padT = 36, padB = 46;
-    const scale = Math.min((W - padL - padR) / s.boxW, (H - padT - padB) / s.boxH);
-    const wPx = s.boxW * scale;
-    const hPx = s.boxH * scale;
-    const tPx = Math.max(3, t * scale);
-    const x = padL + (W - padL - padR - wPx) / 2;
-    const y = padT + (H - padT - padB - hPx) / 2;
+    const v = this._computeView(W, H);
+    this.lastView = v;
 
-    const wInt = s.boxW - 2 * t;
-    this.lastGeom = { scale, x, y, wPx, hPx, tPx, wInt };
-    this.hitZones = [];
+    // Subtle 5 cm grid (CorelDRAW drafting feel)
+    ctx.save();
+    ctx.strokeStyle = '#f1f5f9';
+    ctx.lineWidth = 1;
+    const step = 5;
+    const gMinX = Math.floor((v.minX - 20) / step) * step;
+    const gMaxX = Math.ceil((v.maxX + 20) / step) * step;
+    const gMinY = Math.floor((v.minY - 20) / step) * step;
+    const gMaxY = Math.ceil((v.maxY + 20) / step) * step;
+    for (let gx = gMinX; gx <= gMaxX; gx += step) {
+      const sx = v.ox + gx * v.scale;
+      ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, H); ctx.stroke();
+    }
+    for (let gy = gMinY; gy <= gMaxY; gy += step) {
+      const sy = v.oy - gy * v.scale;
+      ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(W, sy); ctx.stroke();
+    }
+    ctx.restore();
 
-    // Outer MDF shell
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.5;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x, y, wPx, hPx);
-
-    if (s.boxJoint === 'sides_over') {
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(x, y, tPx, hPx);
-      ctx.strokeRect(x, y, tPx, hPx);
-      ctx.fillRect(x + wPx - tPx, y, tPx, hPx);
-      ctx.strokeRect(x + wPx - tPx, y, tPx, hPx);
-
-      ctx.fillStyle = '#f1f5f9';
-      ctx.fillRect(x + tPx, y, wPx - 2 * tPx, tPx);
-      ctx.strokeRect(x + tPx, y, wPx - 2 * tPx, tPx);
-      ctx.fillRect(x + tPx, y + hPx - tPx, wPx - 2 * tPx, tPx);
-      ctx.strokeRect(x + tPx, y + hPx - tPx, wPx - 2 * tPx, tPx);
-    } else {
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(x, y, wPx, tPx);
-      ctx.strokeRect(x, y, wPx, tPx);
-      ctx.fillRect(x, y + hPx - tPx, wPx, tPx);
-      ctx.strokeRect(x, y + hPx - tPx, wPx, tPx);
-
-      ctx.fillStyle = '#f1f5f9';
-      ctx.fillRect(x, y + tPx, tPx, hPx - 2 * tPx);
-      ctx.strokeRect(x, y + tPx, tPx, hPx - 2 * tPx);
-      ctx.fillRect(x + wPx - tPx, y + tPx, tPx, hPx - 2 * tPx);
-      ctx.strokeRect(x + wPx - tPx, y + tPx, tPx, hPx - 2 * tPx);
+    if (this.state.objects.length === 0) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 13px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Prancheta livre — clique em "📥 Puxar do Grave" ou adicione paredes, divisórias, círculos e quadrados à esquerda', W / 2, H / 2);
+      return;
     }
 
-    // Draw floors from bottom up
-    let curBottomY = y + hPx - tPx;
-    const innerX = x + tPx;
-    const innerWPx = wPx - 2 * tPx;
+    // Draw all objects
+    this.state.objects.forEach(o => {
+      const p1 = this.toScreen(o.x, o.y + o.h, v);
+      const pw = o.w * v.scale;
+      const ph = o.h * v.scale;
+      const isSel = o.id === this.selectedId;
 
-    s.floors.forEach((fl, fi) => {
-      const flHPx = fl.hInt * scale;
-      const flTopY = curBottomY - flHPx;
+      ctx.save();
+      if (o.kind === 'wall') {
+        ctx.fillStyle = isSel ? '#bae6fd' : '#e2e8f0';
+        ctx.strokeStyle = isSel ? '#0284c7' : '#0f172a';
+        ctx.lineWidth = isSel ? 2 : 1.4;
+        ctx.fillRect(p1.sx, p1.sy, pw, ph);
+        ctx.strokeRect(p1.sx, p1.sy, pw, ph);
+      } else if (o.kind === 'rect') {
+        ctx.fillStyle = o.isMdf ? (isSel ? 'rgba(14,165,233,0.18)' : 'rgba(226,232,240,0.45)') : 'rgba(255,255,255,0.2)';
+        ctx.strokeStyle = isSel ? '#0284c7' : '#0f172a';
+        ctx.lineWidth = isSel ? 2 : 1.3;
+        ctx.fillRect(p1.sx, p1.sy, pw, ph);
+        ctx.strokeRect(p1.sx, p1.sy, pw, ph);
+      } else if (o.kind === 'circle' || o.kind === 'oval') {
+        const cx = p1.sx + pw / 2;
+        const cy = p1.sy + ph / 2;
+        ctx.strokeStyle = isSel ? '#0284c7' : '#0f172a';
+        ctx.lineWidth = isSel ? 2 : 1.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, Math.max(2, pw / 2), Math.max(2, ph / 2), 0, 0, Math.PI * 2);
+        ctx.stroke();
+        // Crosshair
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx - 5, cy); ctx.lineTo(cx + 5, cy);
+        ctx.moveTo(cx, cy - 5); ctx.lineTo(cx, cy + 5);
+        ctx.stroke();
+      }
 
-      // Floor internal height cota on left
-      this.drawDimLine(ctx, x - 14, flTopY, x - 14, curBottomY, `${fl.hInt.toFixed(1)} cm`, 'left');
-
-      // Slot port on right side of this floor if enabled
-      let usableX = innerX;
-      let usableWPx = innerWPx;
-      if (fl.slotW > 0) {
-        const slotPx = fl.slotW * scale;
-        const divX = innerX + innerWPx - slotPx - tPx;
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(divX, flTopY, tPx, flHPx);
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(divX, flTopY, tPx, flHPx);
-        ctx.fillStyle = 'rgba(2,132,199,0.08)';
-        ctx.fillRect(divX + tPx, flTopY, slotPx, flHPx);
-        usableWPx = Math.max(10, divX - innerX);
-        ctx.fillStyle = '#0284c7';
+      // Label + size
+      const label = o.kind === 'wall'
+        ? `${Math.max(o.w, o.h).toFixed(1)}`
+        : `${o.name} (${o.w.toFixed(1)}×${o.h.toFixed(1)})`;
+      if (pw > 26 || ph > 26) {
+        ctx.fillStyle = isSel ? '#0369a1' : '#1d4ed8';
         ctx.font = 'bold 9px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`Duto ${fl.slotW.toFixed(1)}`, divX + tPx + slotPx / 2, flTopY + 13);
+        ctx.fillText(label, p1.sx + pw / 2, p1.sy + ph / 2 + 3);
       }
 
-      // Columns inside this floor
-      const colBoxes = [];
-      if (fl.cols === 2) {
-        const ratio = fl.splitRatio || 0.58;
-        const leftWPx = (usableWPx - tPx) * ratio;
-        const vDivX = usableX + leftWPx;
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(vDivX, flTopY, tPx, flHPx);
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(vDivX, flTopY, tPx, flHPx);
-
-        // Drag handle for vertical divider
-        this.hitZones.push({
-          kind: 'vdiv', floorIdx: fi, origRatio: ratio,
-          x1: vDivX - 6, x2: vDivX + tPx + 6, y1: flTopY, y2: curBottomY
+      // Selection handles
+      if (isSel) {
+        const handles = this._getHandles(o, v);
+        handles.forEach(h => {
+          ctx.fillStyle = '#0284c7';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(h.sx - 4, h.sy - 4, 8, 8);
+          ctx.strokeRect(h.sx - 4, h.sy - 4, 8, 8);
         });
-
-        colBoxes.push({ x: usableX, w: leftWPx, y: flTopY, h: flHPx });
-        colBoxes.push({ x: vDivX + tPx, w: usableWPx - leftWPx - tPx, y: flTopY, h: flHPx });
-      } else {
-        colBoxes.push({ x: usableX, w: usableWPx, y: flTopY, h: flHPx });
       }
-
-      // Draw niches inside each column
-      colBoxes.forEach((cb, ci) => {
-        const colNiches = (fl.niches || []).filter(n => (n.col || 0) === ci);
-        const count = Math.max(1, colNiches.length);
-        colNiches.forEach((n, ni) => {
-          const ny = cb.y + (cb.h / count) * ni;
-          const nh = cb.h / count;
-          const cx = cb.x + cb.w / 2;
-          const cy = ny + nh / 2;
-
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 1.3;
-          if (n.type === 'round') {
-            const rPx = Math.min((n.sizeCm / 2) * scale, cb.w * 0.43, nh * 0.43);
-            ctx.beginPath(); ctx.arc(cx, cy, rPx, 0, Math.PI * 2); ctx.stroke();
-            ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1;
-            ctx.beginPath(); ctx.arc(cx, cy, rPx * 1.08, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-          } else if (n.type === 'oval69') {
-            const rx = Math.min(11 * scale, cb.w * 0.43);
-            const ry = Math.min(7.5 * scale, nh * 0.42);
-            ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
-          } else if (n.type === 'player') {
-            const pw = Math.min(18 * scale, cb.w * 0.84);
-            const ph = Math.min(5.5 * scale, nh * 0.7);
-            ctx.strokeRect(cx - pw / 2, cy - ph / 2, pw, ph);
-          } else if (n.type === 'corneta' || n.type === 'tweeter') {
-            const sz = Math.min((n.sizeCm || 12) * scale, cb.w * 0.78, nh * 0.78);
-            ctx.strokeRect(cx - sz / 2, cy - sz / 2, sz, sz);
-            ctx.beginPath(); ctx.arc(cx, cy, sz * 0.34, 0, Math.PI * 2); ctx.stroke();
-          }
-
-          if (n.type !== 'none') {
-            ctx.fillStyle = '#1d4ed8';
-            ctx.font = 'bold 9px "Segoe UI", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(n.name || '', cx, cy + 3);
-          }
-        });
-      });
-
-      // Horizontal shelf above this floor (if not top floor)
-      if (fi < s.floors.length - 1) {
-        const shelfY = flTopY - tPx;
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(innerX, shelfY, innerWPx, tPx);
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.4;
-        ctx.strokeRect(innerX, shelfY, innerWPx, tPx);
-
-        // Subtle drag handle indicator in center of shelf
-        ctx.fillStyle = '#0284c7';
-        ctx.fillRect(innerX + innerWPx / 2 - 14, shelfY + 1, 28, Math.max(2, tPx - 2));
-
-        this.hitZones.push({
-          kind: 'shelf', floorIdx: fi,
-          origBotH: fl.hInt, origTopH: s.floors[fi + 1].hInt,
-          x1: innerX, x2: innerX + innerWPx, y1: shelfY - 6, y2: shelfY + tPx + 6
-        });
-        curBottomY = shelfY;
-      } else {
-        curBottomY = flTopY;
-      }
+      ctx.restore();
     });
 
-    // Outer cotas
-    this.drawDimLine(ctx, x - 38, y, x - 38, y + hPx, `${s.boxH.toFixed(1)} cm (Total)`, 'left');
-    this.drawDimLine(ctx, x, y - 12, x + wPx, y - 12, `${s.boxW.toFixed(1)} cm (Larg. Ext)`, 'top');
-    this.drawDimLine(ctx, x + tPx, y + hPx + 12, x + wPx - tPx, y + hPx + 12, `${wInt.toFixed(1)} cm (Larg. Int)`, 'bottom');
+    // Overall bounding box dimensions in blue
+    const objs = this.state.objects;
+    const bMinX = Math.min(...objs.map(o => o.x));
+    const bMaxX = Math.max(...objs.map(o => o.x + o.w));
+    const bMinY = Math.min(...objs.map(o => o.y));
+    const bMaxY = Math.max(...objs.map(o => o.y + o.h));
+    const tl = this.toScreen(bMinX, bMaxY, v);
+    const br = this.toScreen(bMaxX, bMinY, v);
 
-    // Bottom legend
+    ctx.save();
+    ctx.strokeStyle = '#2563eb';
+    ctx.fillStyle = '#1d4ed8';
+    ctx.lineWidth = 1;
+    ctx.font = 'bold 10px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    // Top total width
+    ctx.beginPath(); ctx.moveTo(tl.sx, tl.sy - 14); ctx.lineTo(br.sx, tl.sy - 14); ctx.stroke();
+    ctx.fillText(`Larg. Total: ${(bMaxX - bMinX).toFixed(1)} cm`, (tl.sx + br.sx) / 2, tl.sy - 19);
+    // Left total height
+    ctx.beginPath(); ctx.moveTo(tl.sx - 16, tl.sy); ctx.lineTo(tl.sx - 16, br.sy); ctx.stroke();
+    ctx.save();
+    ctx.translate(tl.sx - 22, (tl.sy + br.sy) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText(`Alt. Total: ${(bMaxY - bMinY).toFixed(1)} cm`, 0, 0);
+    ctx.restore();
+    ctx.restore();
+
+    // Footer tip
     ctx.fillStyle = '#475569';
     ctx.font = '10px "Segoe UI", sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`MDF ${(t * 10).toFixed(0)}mm · Arraste as divisórias azuis para ajustar alturas/larguras no desenho`, 12, H - 8);
+    ctx.fillText(`MDF ${(this.state.woodCm * 10).toFixed(0)}mm · Prof: ${this.state.depthCm.toFixed(1)} cm · Clique em qualquer peça para mover, redimensionar nas alças azuis ou editar medidas`, 10, H - 8);
   }
 }
 
