@@ -856,9 +856,9 @@ class BobBuilder {
       if (o.kind === 'wall') {
         const len = Math.max(o.w, o.h);
         const depth = o.cutDepthCm || s.depthCm;
-        list.push({ name: o.name, qty: q, w: r(depth), h: r(len) });
+        list.push({ objId: o.id, name: o.name, qty: q, w: r(depth), h: r(len) });
       } else {
-        list.push({ name: o.name, qty: q, w: r(o.w), h: r(o.h) });
+        list.push({ objId: o.id, name: o.name, qty: q, w: r(o.w), h: r(o.h) });
       }
     });
 

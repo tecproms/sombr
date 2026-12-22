@@ -1359,9 +1359,14 @@ function renderBobCutTableAndSel() {
     $('bobCutBody').innerHTML = res.list.length
       ? res.list.map(p => {
         const aM2 = (p.w * p.h * p.qty) / 10000;
+        const isSelRow = p.objId && p.objId === bobBuilder.selectedId;
+        const rowStyle = p.objId
+          ? `cursor:pointer;${isSelRow ? 'background:rgba(14,165,233,0.18);' : ''}`
+          : '';
+        const onClickAttr = p.objId ? `onclick="bobSelectFromList('${p.objId}')"` : '';
         return `
-          <tr>
-            <td style="font-family:sans-serif;font-weight:600;">${p.name}</td>
+          <tr style="${rowStyle}" ${onClickAttr} title="${p.objId ? 'Clique para destacar esta peça no desenho acima' : ''}">
+            <td style="font-family:sans-serif;font-weight:600;${isSelRow ? 'color:var(--cyan);' : ''}">${p.name}</td>
             <td class="text-center">${p.qty}</td>
             <td class="text-right">${fmt(p.w, 1)} cm</td>
             <td class="text-right">${fmt(p.h, 1)} cm</td>
@@ -1409,6 +1414,12 @@ function updateBobUI() {
   bobBuilder.render();
   renderBobCutTableAndSel();
 }
+
+window.bobSelectFromList = (id) => {
+  if (!bobBuilder || !id) return;
+  bobBuilder.selectedId = id;
+  updateBobUI();
+};
 
 if (bobBuilder) {
   ['bobD', 'bobWood', 'bobRoundHalf', 'chkAmadFront', 'chkAmadTop', 'chkAmadSides'].forEach(id => {
