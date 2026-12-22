@@ -29,6 +29,11 @@ const PRESETS = {
     diam: 7.5, fs: 75.0, vas: 14.0, qts: 0.78, qes: 0.88, qms: 6.8,
     xmax: 3.5, sd: 215, re: 3.6, sens: 90.0, disp: 0.9, power: 180, vb: 24, fb: 65
   },
+  jbl_flex_10_250: {
+    name: 'JBL Flex 10" 250W RMS (10SW19A)',
+    diam: 10, fs: 36.0, vas: 37.0, qts: 0.65, qes: 0.72, qms: 6.8,
+    xmax: 7.5, sd: 346, re: 3.6, sens: 87.0, disp: 2.0, power: 250, vb: 32, fb: 38
+  },
   bomber_1000_15: {
     name: 'Bomber 1000 15" (1000W RMS)',
     diam: 15, fs: 38.0, vas: 95.0, qts: 0.52, qes: 0.56, qms: 7.5,

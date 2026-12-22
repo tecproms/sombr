@@ -86,25 +86,50 @@
     </div>
 
     <div class="toolbar">
-      <select id="presetSelect" style="width:245px;">
+      <select id="presetSelect" style="width:270px;">
         <option value="" selected>— Selecione um Alto-Falante —</option>
-        <option value="fb_450_12">FB Audio 450W 12" (FBSW 450)</option>
-        <option value="fb_450_8">FB Audio 450W 8" (FBSW 450)</option>
-        <option value="compet_300_8">Compet 300W RMS 8" (Médio-Grave V6)</option>
-        <option value="pioneer_sw3002s4">Pioneer Slim 400W 12" (TS-SW3002S4)</option>
-        <option value="hurricane_cm69_par">Hurricane CM 69 6×9" (Par 180W RMS — 1 Câmara)</option>
-        <option value="bomber_1000_15">Bomber 1000 15" (1000W RMS)</option>
-        <option value="mb_450_8">MB 450 8" (Médio-Grave 450W)</option>
-        <option value="triton_tr620_12">Triton TR 620 12" (620W RMS)</option>
-        <option value="tormento_sbw350">High Vox / Tormento SBW 350 12"</option>
-        <option value="jbl_tornado_15">JBL Tornado 15" 2200 (15SWT2200)</option>
-        <option value="jbl_tornado_18">JBL Tornado 18" 3000 (18SWT3000)</option>
-        <option value="eros_target_15">Eros Target Bass 3.0K 15"</option>
-        <option value="eros_sds_18">Eros SDS 2.7K 18"</option>
-        <option value="bravox_uxp_12">Bravox UXP 12" 500W (UXP12D2)</option>
-        <option value="bomber_bp_12">Bomber Bicho Papão 12" 800W</option>
-        <option value="triton_shiver_15">Triton Shiver Bass 3.8 15"</option>
-        <option value="custom">Personalizado (Manual)</option>
+        <optgroup label="Bomber">
+          <option value="bomber_bp_12">12" · 800W RMS — Bomber Bicho Papão</option>
+          <option value="bomber_1000_15">15" · 1000W RMS — Bomber 1000</option>
+        </optgroup>
+        <optgroup label="Bravox">
+          <option value="bravox_uxp_12">12" · 500W RMS — Bravox UXP (UXP12D2)</option>
+        </optgroup>
+        <optgroup label="Compet">
+          <option value="compet_300_8">8" · 300W RMS — Compet Médio-Grave V6</option>
+        </optgroup>
+        <optgroup label="Eros">
+          <option value="eros_target_15">15" · 1500W RMS — Eros Target Bass 3.0K</option>
+          <option value="eros_sds_18">18" · 1350W RMS — Eros SDS 2.7K</option>
+        </optgroup>
+        <optgroup label="FB Audio">
+          <option value="fb_450_8">8" · 450W RMS — FB Audio FBSW 450</option>
+          <option value="fb_450_12">12" · 450W RMS — FB Audio FBSW 450</option>
+        </optgroup>
+        <optgroup label="High Vox / Tormento">
+          <option value="tormento_sbw350">12" · 350W RMS — Tormento SBW 350</option>
+        </optgroup>
+        <optgroup label="Hurricane">
+          <option value="hurricane_cm69_par">6×9" · 180W RMS (Par) — Hurricane CM 69</option>
+        </optgroup>
+        <optgroup label="JBL">
+          <option value="jbl_flex_10_250">10" · 250W RMS — JBL Flex (10SW19A)</option>
+          <option value="jbl_tornado_15">15" · 1100W RMS — JBL Tornado 2200 (15SWT2200)</option>
+          <option value="jbl_tornado_18">18" · 1500W RMS — JBL Tornado 3000 (18SWT3000)</option>
+        </optgroup>
+        <optgroup label="MB">
+          <option value="mb_450_8">8" · 225W RMS — MB 450 Médio-Grave</option>
+        </optgroup>
+        <optgroup label="Pioneer">
+          <option value="pioneer_sw3002s4">12" · 400W RMS — Pioneer Slim (TS-SW3002S4)</option>
+        </optgroup>
+        <optgroup label="Triton">
+          <option value="triton_tr620_12">12" · 620W RMS — Triton TR 620</option>
+          <option value="triton_shiver_15">15" · 1900W RMS — Triton Shiver Bass 3.8</option>
+        </optgroup>
+        <optgroup label="Outros">
+          <option value="custom">Personalizado (Manual)</option>
+        </optgroup>
       </select>
       <input id="inProjectName" type="text" placeholder="Nome do projeto..." title="Nome do projeto (vai na frente do nome do arquivo ao salvar ou exportar)" style="width:165px;padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12px;">
       <button id="btnNew" class="btn">🆕 Novo</button>
@@ -753,9 +778,9 @@
     </main>
   </div>
 
-  <script src="engine.js?v=20261222z"></script>
-  <script src="cad2d.js?v=20261222z"></script>
-  <script src="maxcut.js?v=20261222z"></script>
-  <script src="app.js?v=20261222z"></script>
+  <script src="engine.js?v=20261222aa"></script>
+  <script src="cad2d.js?v=20261222aa"></script>
+  <script src="maxcut.js?v=20261222aa"></script>
+  <script src="app.js?v=20261222aa"></script>
 </body>
 </html>
