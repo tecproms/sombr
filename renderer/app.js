@@ -1463,6 +1463,12 @@ if (bobBuilder) {
     $('cadSelPol').addEventListener('change', polHandler);
   }
 
+  if ($('btnCadCenter')) {
+    $('btnCadCenter').addEventListener('click', () => {
+      if (bobBuilder.centerSelected()) showToast('Objeto centralizado perfeitamente!');
+      else showToast('Posicione o objeto dentro de um quadrado ou entre divisórias para centralizar');
+    });
+  }
   if ($('btnCadDup')) $('btnCadDup').addEventListener('click', () => bobBuilder.duplicateSelected());
   if ($('btnCadDel')) $('btnCadDel').addEventListener('click', () => bobBuilder.deleteSelected());
 

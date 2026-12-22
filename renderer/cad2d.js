@@ -512,6 +512,65 @@ class BobBuilder {
     this.onChange();
   }
 
+  centerSelected() {
+    const sel = this.getSelected();
+    if (!sel) return false;
+    const scx = sel.x + sel.w / 2;
+    const scy = sel.y + sel.h / 2;
+    const others = this.state.objects.filter(o => o.id !== sel.id);
+
+    // 1. Prefer smallest non-wall rectangle/shape that encloses the center of sel
+    let container = null;
+    let bestArea = Infinity;
+    others.forEach(o => {
+      if (o.kind === 'wall') return;
+      if (scx >= o.x && scx <= o.x + o.w && scy >= o.y && scy <= o.y + o.h && (o.w * o.h) > (sel.w * sel.h * 0.9)) {
+        const area = o.w * o.h;
+        if (area < bestArea) {
+          bestArea = area;
+          container = o;
+        }
+      }
+    });
+
+    if (container) {
+      sel.x = Math.round((container.x + (container.w - sel.w) / 2) * 100) / 100;
+      sel.y = Math.round((container.y + (container.h - sel.h) / 2) * 100) / 100;
+      this.render();
+      this.onChange();
+      return true;
+    }
+
+    // 2. Fallback: find nearest enclosing MDF walls (left, right, bottom, top)
+    let leftX = -Infinity, rightX = Infinity, botY = -Infinity, topY = Infinity;
+    others.forEach(o => {
+      if (o.kind !== 'wall') return;
+      const isVert = o.h > o.w;
+      if (isVert && scy >= o.y && scy <= o.y + o.h) {
+        if (o.x + o.w <= scx && o.x + o.w > leftX) leftX = o.x + o.w;
+        if (o.x >= scx && o.x < rightX) rightX = o.x;
+      } else if (!isVert && scx >= o.x && scx <= o.x + o.w) {
+        if (o.y + o.h <= scy && o.y + o.h > botY) botY = o.y + o.h;
+        if (o.y >= scy && o.y < topY) topY = o.y;
+      }
+    });
+
+    let moved = false;
+    if (Number.isFinite(leftX) && Number.isFinite(rightX) && rightX > leftX) {
+      sel.x = Math.round((leftX + (rightX - leftX - sel.w) / 2) * 100) / 100;
+      moved = true;
+    }
+    if (Number.isFinite(botY) && Number.isFinite(topY) && topY > botY) {
+      sel.y = Math.round((botY + (topY - botY - sel.h) / 2) * 100) / 100;
+      moved = true;
+    }
+    if (moved) {
+      this.render();
+      this.onChange();
+    }
+    return moved;
+  }
+
   // Import EXACTLY the Grave box from Projeto Acústico (nothing pre-built on top!)
   importFromGrave(calc) {
     if (!calc) return;
@@ -1015,6 +1074,9 @@ class BobBuilder {
       if (mode === 'move') {
         xs.forEach(tx => { tryX(sel.x, tx); tryX(sel.x + sel.w, tx); });
         ys.forEach(ty => { tryY(sel.y, ty); tryY(sel.y + sel.h, ty); });
+        // Also snap center-to-center (like CorelDRAW C+E)
+        tryX(sel.x + sel.w / 2, o.x + o.w / 2);
+        tryY(sel.y + sel.h / 2, o.y + o.h / 2);
       } else if (mode === 'resize-r' || mode === 'resize-br') {
         xs.forEach(tx => tryX(sel.x + sel.w, tx));
       } else if (mode === 'resize-l') {
