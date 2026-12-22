@@ -2161,8 +2161,9 @@ class Bob3DViewer {
           }
         }
       } else if (o.isMdf && (layer === 'front' || layer === 'both')) {
-        const outer = isOutsideBounds(o);
-        const fz = (outer ? (D + t / 2) : (D - t / 2)) - cz0;
+        const recess = Number(o.recessCm) || 0;
+        const outer = recess <= 0 && isOutsideBounds(o);
+        const fz = (recess > 0 ? (D - recess - t / 2) : (outer ? (D + t / 2) : (D - t / 2))) - cz0;
         this._addBoxWithEdges(o.w, o.h, t, ox, oy, fz, mdfFrontMat);
         if (layer === 'both') {
           const bz = (outer ? (-t / 2) : (t / 2)) - cz0;
@@ -2173,17 +2174,29 @@ class Bob3DViewer {
         const outer = recess <= 0 && isOutsideBounds(o);
         const bz = (recess > 0 ? (recess - t / 2) : (outer ? (-t / 2) : (t / 2))) - cz0;
         this._addBoxWithEdges(o.w, o.h, t, ox, oy, bz, mdfBackMat);
-      } else if (o.kind === 'circle' || o.kind === 'oval') {
-        const nm = o.name || '';
-        if (/corneta|driver|horn/i.test(nm)) {
-          this._addHorn3D(ox, oy, frontSurfaceZ, o.w, o.h);
-        } else if (/tweeter|tuwiter|tuiter|st\d/i.test(nm)) {
-          this._addTweeter3D(ox, oy, frontSurfaceZ, o.w, o.h);
+      } else if (o.kind === 'circle' || o.kind === 'oval' || o.kind === 'radio' || (!o.isMdf && o.kind === 'rect')) {
+        // If this cutout sits inside a recessed Frente MDF, mount it flush on that recessed panel!
+        const cxW = o.x + o.w / 2;
+        const cyW = o.y + o.h / 2;
+        const hostFront = objs.find(f => {
+          const fl = f.layer || (f.kind === 'wall' ? 'wall' : (f.isMdf ? 'front' : 'cutout'));
+          return f.isMdf && (fl === 'front' || fl === 'both') && Number(f.recessCm) > 0 &&
+            cxW >= f.x && cxW <= f.x + f.w && cyW >= f.y && cyW <= f.y + f.h;
+        });
+        const mountZ = hostFront ? ((D - Number(hostFront.recessCm)) - cz0) : frontSurfaceZ;
+
+        if (o.kind === 'circle' || o.kind === 'oval') {
+          const nm = o.name || '';
+          if (/corneta|driver|horn/i.test(nm)) {
+            this._addHorn3D(ox, oy, mountZ, o.w, o.h);
+          } else if (/tweeter|tuwiter|tuiter|st\d/i.test(nm)) {
+            this._addTweeter3D(ox, oy, mountZ, o.w, o.h);
+          } else {
+            this._addSpeaker3D(ox, oy, mountZ, o.w, o.h, o.kind === 'oval');
+          }
         } else {
-          this._addSpeaker3D(ox, oy, frontSurfaceZ, o.w, o.h, o.kind === 'oval');
+          this._addRadio3D(ox, oy, mountZ, o.w, o.h);
         }
-      } else if (o.kind === 'radio' || (!o.isMdf && o.kind === 'rect')) {
-        this._addRadio3D(ox, oy, frontSurfaceZ, o.w, o.h);
       }
     });
 

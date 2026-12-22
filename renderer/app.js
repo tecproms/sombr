@@ -1435,10 +1435,20 @@ function renderBobCutTableAndSel() {
         }
       }
       if ($('cadSelRecessWrap')) {
-        const isBackPanel = sel.isMdf && sel.layer === 'back';
-        $('cadSelRecessWrap').style.display = isBackPanel ? 'block' : 'none';
-        if (isBackPanel && document.activeElement !== $('cadSelRecess')) {
-          $('cadSelRecess').value = sel.recessCm != null ? sel.recessCm : 0;
+        const isFrontOrBack = sel.isMdf && (sel.layer === 'back' || sel.layer === 'front');
+        $('cadSelRecessWrap').style.display = isFrontOrBack ? 'block' : 'none';
+        if (isFrontOrBack) {
+          if ($('cadSelRecessLabel')) {
+            $('cadSelRecessLabel').textContent = sel.layer === 'back'
+              ? 'Recuo do Fundo p/ Frente (cm — Nicho Traseiro)'
+              : 'Recuo da Frente p/ Dentro (cm — ex: 8 cm Médio)';
+          }
+          if ($('btnCadRecessAuto')) {
+            $('btnCadRecessAuto').style.display = sel.layer === 'back' ? 'inline-flex' : 'none';
+          }
+          if (document.activeElement !== $('cadSelRecess')) {
+            $('cadSelRecess').value = sel.recessCm != null ? sel.recessCm : 0;
+          }
         }
       }
     }
@@ -1614,7 +1624,7 @@ if (bobBuilder) {
   if ($('cadSelRecess')) {
     const recessHandler = () => {
       const sel = bobBuilder.getSelected();
-      if (!sel || !sel.isMdf || sel.layer !== 'back') return;
+      if (!sel || !sel.isMdf || (sel.layer !== 'back' && sel.layer !== 'front')) return;
       const val = parseFloat($('cadSelRecess').value);
       sel.recessCm = (Number.isFinite(val) && val > 0) ? val : 0;
       bobBuilder.render();
