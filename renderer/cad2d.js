@@ -2025,6 +2025,22 @@ class Bob3DViewer {
     const cx0 = minX + W / 2;
     const cz0 = D / 2;
 
+    // Helper: check if a Frente/Fundo panel passes past the internal cavity (por fora) or fits inside (por dentro)
+    const tolIn = 0.15;
+    const isOutsideBounds = (o) => (
+      o.x < minX + t - tolIn ||
+      (o.x + o.w) > maxX - t + tolIn ||
+      o.y < minY + t - tolIn ||
+      (o.y + o.h) > maxY - t + tolIn
+    );
+
+    // Check if any Frente panel is mounted por fora so speakers/radio mount flush on its outer face
+    const hasOuterFront = objs.some(o => {
+      const lyr = o.layer || (o.kind === 'wall' ? 'wall' : (o.isMdf ? 'front' : 'cutout'));
+      return o.isMdf && (lyr === 'front' || lyr === 'both') && isOutsideBounds(o);
+    });
+    const frontSurfaceZ = (hasOuterFront ? (D + t) : D) - cz0;
+
     objs.forEach(o => {
       const ox = (o.x + o.w / 2) - cx0;
       const oy = (o.y + o.h / 2) - minY;
@@ -2041,7 +2057,6 @@ class Bob3DViewer {
           const bendZ = (D - depth - t / 2) - cz0;
           const isVertWall = o.h >= o.w;
           if (isVertWall) {
-            // Bend toward box center
             const dir = ox > 0 ? -1 : 1;
             const bx = ox + dir * (o.bendLenCm / 2 + o.w / 2);
             this._addBoxWithEdges(o.bendLenCm, o.h, t, bx, oy, bendZ, mdfMat);
@@ -2052,19 +2067,21 @@ class Bob3DViewer {
           }
         }
       } else if (o.isMdf && (layer === 'front' || layer === 'both')) {
-        const fz = (D - t / 2) - cz0;
+        const outer = isOutsideBounds(o);
+        const fz = (outer ? (D + t / 2) : (D - t / 2)) - cz0;
         this._addBoxWithEdges(o.w, o.h, t, ox, oy, fz, mdfFrontMat);
         if (layer === 'both') {
-          const bz = (t / 2) - cz0;
+          const bz = (outer ? (-t / 2) : (t / 2)) - cz0;
           this._addBoxWithEdges(o.w, o.h, t, ox, oy, bz, mdfBackMat);
         }
       } else if (o.isMdf && layer === 'back') {
-        const bz = (t / 2) - cz0;
+        const outer = isOutsideBounds(o);
+        const bz = (outer ? (-t / 2) : (t / 2)) - cz0;
         this._addBoxWithEdges(o.w, o.h, t, ox, oy, bz, mdfBackMat);
       } else if (o.kind === 'circle' || o.kind === 'oval') {
-        this._addSpeaker3D(ox, oy, D - cz0, o.w, o.h, o.kind === 'oval');
+        this._addSpeaker3D(ox, oy, frontSurfaceZ, o.w, o.h, o.kind === 'oval');
       } else if (o.kind === 'radio') {
-        this._addRadio3D(ox, oy, D - cz0, o.w, o.h);
+        this._addRadio3D(ox, oy, frontSurfaceZ, o.w, o.h);
       }
     });
 
