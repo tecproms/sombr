@@ -2017,6 +2017,81 @@ class Bob3DViewer {
     this.group.add(scr);
   }
 
+  _addHorn3D(cx, cy, zFront, w, h) {
+    const g = new THREE.Group();
+    const r = Math.min(w, h) / 2;
+    // Matte black outer horn flange
+    const flangeGeo = new THREE.BoxGeometry(w * 1.06, h * 1.06, 0.6);
+    const flangeMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    const flange = new THREE.Mesh(flangeGeo, flangeMat);
+    flange.add(new THREE.LineSegments(new THREE.EdgesGeometry(flangeGeo), new THREE.LineBasicMaterial({ color: 0x334155 })));
+    g.add(flange);
+
+    // Flared horn mouth (dark glossy black)
+    const mouthGeo = new THREE.CylinderGeometry(r * 0.92, r * 0.36, 1.4, 40);
+    const mouthMat = new THREE.MeshPhongMaterial({ color: 0x1e293b, shininess: 65 });
+    const mouth = new THREE.Mesh(mouthGeo, mouthMat);
+    mouth.rotation.x = Math.PI / 2;
+    mouth.position.z = 0.05;
+    g.add(mouth);
+
+    // Deep dark throat
+    const throatGeo = new THREE.CylinderGeometry(r * 0.34, r * 0.28, 1.5, 32);
+    const throatMat = new THREE.MeshLambertMaterial({ color: 0x020617 });
+    const throat = new THREE.Mesh(throatGeo, throatMat);
+    throat.rotation.x = Math.PI / 2;
+    throat.position.z = 0.02;
+    g.add(throat);
+
+    // Metallic phase plug in center
+    const plugGeo = new THREE.SphereGeometry(r * 0.18, 24, 16);
+    const plugMat = new THREE.MeshPhongMaterial({ color: 0x94a3b8, shininess: 110 });
+    const plug = new THREE.Mesh(plugGeo, plugMat);
+    plug.position.z = 0.25;
+    g.add(plug);
+
+    g.position.set(cx, cy, zFront + 0.2);
+    this.group.add(g);
+  }
+
+  _addTweeter3D(cx, cy, zFront, w, h) {
+    const g = new THREE.Group();
+    const r = Math.min(w, h) / 2;
+    // Dark aluminum faceplate
+    const plateGeo = new THREE.BoxGeometry(w * 1.06, h * 1.06, 0.65);
+    const plateMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+    const plate = new THREE.Mesh(plateGeo, plateMat);
+    plate.add(new THREE.LineSegments(new THREE.EdgesGeometry(plateGeo), new THREE.LineBasicMaterial({ color: 0x475569 })));
+    g.add(plate);
+
+    // Brushed chrome/silver horn ring (Super Tweeter ST200/ST400 look)
+    const ringGeo = new THREE.CylinderGeometry(r * 0.88, r * 0.45, 0.85, 40);
+    const ringMat = new THREE.MeshPhongMaterial({ color: 0xe2e8f0, shininess: 120 });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.z = 0.22;
+    g.add(ring);
+
+    // Dark inner ring
+    const innerGeo = new THREE.CylinderGeometry(r * 0.42, r * 0.36, 0.92, 32);
+    const innerMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    const inner = new THREE.Mesh(innerGeo, innerMat);
+    inner.rotation.x = Math.PI / 2;
+    inner.position.z = 0.22;
+    g.add(inner);
+
+    // Chrome bullet phase plug
+    const bulletGeo = new THREE.SphereGeometry(r * 0.26, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+    const bulletMat = new THREE.MeshPhongMaterial({ color: 0xf8fafc, shininess: 140 });
+    const bullet = new THREE.Mesh(bulletGeo, bulletMat);
+    bullet.rotation.x = Math.PI / 2;
+    bullet.position.z = 0.52;
+    g.add(bullet);
+
+    g.position.set(cx, cy, zFront + 0.2);
+    this.group.add(g);
+  }
+
   build(state) {
     if (!this._initScene()) return false;
     const objs = state.objects || [];
@@ -2098,7 +2173,14 @@ class Bob3DViewer {
         const bz = (outer ? (-t / 2) : (t / 2)) - cz0;
         this._addBoxWithEdges(o.w, o.h, t, ox, oy, bz, mdfBackMat);
       } else if (o.kind === 'circle' || o.kind === 'oval') {
-        this._addSpeaker3D(ox, oy, frontSurfaceZ, o.w, o.h, o.kind === 'oval');
+        const nm = o.name || '';
+        if (/corneta|driver|horn/i.test(nm)) {
+          this._addHorn3D(ox, oy, frontSurfaceZ, o.w, o.h);
+        } else if (/tweeter|tuwiter|tuiter|st\d/i.test(nm)) {
+          this._addTweeter3D(ox, oy, frontSurfaceZ, o.w, o.h);
+        } else {
+          this._addSpeaker3D(ox, oy, frontSurfaceZ, o.w, o.h, o.kind === 'oval');
+        }
       } else if (o.kind === 'radio' || (!o.isMdf && o.kind === 'rect')) {
         this._addRadio3D(ox, oy, frontSurfaceZ, o.w, o.h);
       }

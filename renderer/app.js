@@ -1518,6 +1518,16 @@ if (bobBuilder) {
       bobBuilder.addObject({ kind: 'oval', isMdf: false, name: '6×9"', x: 10, y: 42, w: 22, h: 15 });
     });
   }
+  if ($('btnCadAddHorn')) {
+    $('btnCadAddHorn').addEventListener('click', () => {
+      bobBuilder.addObject({ kind: 'circle', isMdf: false, name: 'Corneta', x: 10, y: 42, w: 14.5, h: 14.5 });
+    });
+  }
+  if ($('btnCadAddTweeter')) {
+    $('btnCadAddTweeter').addEventListener('click', () => {
+      bobBuilder.addObject({ kind: 'circle', isMdf: false, name: 'Tweeter', x: 10, y: 42, w: 10.5, h: 10.5 });
+    });
+  }
 
   // Live edit selected object fields
   ['cadSelName', 'cadSelX', 'cadSelY', 'cadSelW', 'cadSelH', 'cadSelIsMdf'].forEach(id => {
