@@ -935,8 +935,17 @@ class BobBuilder {
       return;
     }
 
-    // Draw all objects
-    this.state.objects.forEach(o => {
+    // Draw all objects in physical Z-order: Fundo (back) -> Paredes -> Frente -> Recortes/Furos
+    const zRank = (o) => {
+      const layer = o.layer || (o.kind === 'wall' ? 'wall' : (o.isMdf ? 'front' : 'cutout'));
+      if (layer === 'back') return 0;
+      if (o.kind === 'wall') return 1;
+      if (layer === 'front' || layer === 'both') return 2;
+      return 3;
+    };
+    const sortedObjs = [...this.state.objects].sort((a, b) => zRank(a) - zRank(b));
+
+    sortedObjs.forEach(o => {
       const p1 = this.toScreen(o.x, o.y + o.h, v);
       const pw = o.w * v.scale;
       const ph = o.h * v.scale;
@@ -955,8 +964,9 @@ class BobBuilder {
           ctx.fillStyle = isSel ? 'rgba(37,99,235,0.28)' : 'rgba(59,130,246,0.16)';
           ctx.strokeStyle = isSel ? '#1d4ed8' : '#2563eb';
         } else if (layer === 'back' && o.isMdf) {
-          ctx.fillStyle = isSel ? 'rgba(220,38,38,0.26)' : 'rgba(239,68,68,0.14)';
+          ctx.fillStyle = isSel ? 'rgba(220,38,38,0.24)' : 'rgba(239,68,68,0.13)';
           ctx.strokeStyle = isSel ? '#b91c1c' : '#dc2626';
+          ctx.setLineDash([5, 4]);
         } else if (layer === 'both' && o.isMdf) {
           ctx.fillStyle = isSel ? 'rgba(147,51,234,0.26)' : 'rgba(168,85,247,0.16)';
           ctx.strokeStyle = isSel ? '#7e22ce' : '#9333ea';
@@ -967,6 +977,7 @@ class BobBuilder {
         ctx.lineWidth = isSel ? 2 : 1.3;
         ctx.fillRect(p1.sx, p1.sy, pw, ph);
         ctx.strokeRect(p1.sx, p1.sy, pw, ph);
+        ctx.setLineDash([]);
       } else if (o.kind === 'circle' || o.kind === 'oval') {
         const cx = p1.sx + pw / 2;
         const cy = p1.sy + ph / 2;
