@@ -445,6 +445,10 @@ class BobBuilder {
     this.dragMode = null; // 'move' | 'resize-r' | 'resize-l' | 'resize-t' | 'resize-b' | 'resize-br'
     this.dragStart = null;
     this.snapNodes = []; // active magnetic snap indicators ('nó' / 'borda')
+    this.zoom = 1;
+    this.panX = 0;
+    this.panY = 0;
+    this.panStart = null;
     this.lastView = null;
     this.nextId = 1;
     this.state = {
@@ -599,9 +603,12 @@ class BobBuilder {
     const padCm = 14;
     const spanX = (maxX - minX) + padCm * 2;
     const spanY = (maxY - minY) + padCm * 2;
-    const scale = Math.min((W - 40) / spanX, (H - 40) / spanY);
-    const ox = (W - (maxX - minX) * scale) / 2 - minX * scale;
-    const oy = (H + (maxY - minY) * scale) / 2 + minY * scale;
+    const scale0 = Math.min((W - 40) / spanX, (H - 40) / spanY);
+    const ox0 = (W - (maxX - minX) * scale0) / 2 - minX * scale0;
+    const oy0 = (H + (maxY - minY) * scale0) / 2 + minY * scale0;
+    const scale = scale0 * this.zoom;
+    const ox = (ox0 - W / 2) * this.zoom + W / 2 + this.panX;
+    const oy = (oy0 - H / 2) * this.zoom + H / 2 + this.panY;
     return { scale, ox, oy, minX, minY, maxX, maxY };
   }
 
@@ -628,10 +635,42 @@ class BobBuilder {
       return { mx: e.clientX - r.left, my: e.clientY - r.top };
     };
 
+    this.canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    this.canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (!this.lastView) return;
+      const { mx, my } = getPos(e);
+      const before = this.toWorld(mx, my, this.lastView);
+      const factor = e.deltaY < 0 ? 1.15 : (1 / 1.15);
+      this.zoom = Math.max(0.25, Math.min(8, this.zoom * factor));
+      const r = this.canvas.getBoundingClientRect();
+      const afterView = this._computeView(r.width, r.height);
+      const after = this.toScreen(before.wx, before.wy, afterView);
+      this.panX += (mx - after.sx);
+      this.panY += (my - after.sy);
+      this.render();
+    }, { passive: false });
+
+    this.canvas.addEventListener('dblclick', () => {
+      this.zoom = 1;
+      this.panX = 0;
+      this.panY = 0;
+      this.render();
+    });
+
     this.canvas.addEventListener('mousedown', (e) => {
       if (!this.lastView) return;
       const v = this.lastView;
       const { mx, my } = getPos(e);
+
+      // Middle-click or Right-click = Pan canvas (like CorelDRAW)
+      if (e.button === 1 || e.button === 2) {
+        e.preventDefault();
+        this.panStart = { mx, my, origPanX: this.panX, origPanY: this.panY };
+        this.canvas.style.cursor = 'grabbing';
+        return;
+      }
 
       // 1. Check resize handles of currently selected object
       const sel = this.getSelected();
@@ -671,6 +710,13 @@ class BobBuilder {
       if (!this.lastView) return;
       const v = this.lastView;
       const { mx, my } = getPos(e);
+
+      if (this.panStart) {
+        this.panX = this.panStart.origPanX + (mx - this.panStart.mx);
+        this.panY = this.panStart.origPanY + (my - this.panStart.my);
+        this.render();
+        return;
+      }
 
       if (!this.dragMode || !this.dragStart) {
         const sel = this.getSelected();
@@ -719,6 +765,7 @@ class BobBuilder {
     window.addEventListener('mouseup', () => {
       this.dragMode = null;
       this.dragStart = null;
+      this.panStart = null;
       if (this.snapNodes.length) {
         this.snapNodes = [];
         this.render();
