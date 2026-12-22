@@ -1434,6 +1434,13 @@ function renderBobCutTableAndSel() {
           $('cadSelDepth').value = sel.cutDepthCm != null ? sel.cutDepthCm : bobBuilder.state.depthCm;
         }
       }
+      if ($('cadSelRecessWrap')) {
+        const isBackPanel = sel.isMdf && sel.layer === 'back';
+        $('cadSelRecessWrap').style.display = isBackPanel ? 'block' : 'none';
+        if (isBackPanel && document.activeElement !== $('cadSelRecess')) {
+          $('cadSelRecess').value = sel.recessCm != null ? sel.recessCm : 0;
+        }
+      }
     }
   }
 }
@@ -1602,6 +1609,39 @@ if (bobBuilder) {
     };
     $('cadSelDepth').addEventListener('input', depthHandler);
     $('cadSelDepth').addEventListener('change', depthHandler);
+  }
+
+  if ($('cadSelRecess')) {
+    const recessHandler = () => {
+      const sel = bobBuilder.getSelected();
+      if (!sel || !sel.isMdf || sel.layer !== 'back') return;
+      const val = parseFloat($('cadSelRecess').value);
+      sel.recessCm = (Number.isFinite(val) && val > 0) ? val : 0;
+      bobBuilder.render();
+    };
+    $('cadSelRecess').addEventListener('input', recessHandler);
+    $('cadSelRecess').addEventListener('change', recessHandler);
+  }
+
+  if ($('btnCadRecessAuto')) {
+    $('btnCadRecessAuto').addEventListener('click', () => {
+      const sel = bobBuilder.getSelected();
+      if (!sel || !sel.isMdf || sel.layer !== 'back') return;
+      const D = bobBuilder.state.depthCm || 38;
+      // Find internal divider wall(s) with custom shorter depth (e.g. Médio-Grave chamber), ignoring Duto
+      const medWalls = bobBuilder.state.objects.filter(o =>
+        o.kind === 'wall' && o.isMdf && o.cutDepthCm && o.cutDepthCm < D - 0.5 && !/duto/i.test(o.name || '')
+      );
+      if (!medWalls.length) {
+        return showToast('Defina primeiro a "Profundidade da Divisória" do Médio-Grave (menor que a caixa)!');
+      }
+      const medDepth = Math.min(...medWalls.map(w => w.cutDepthCm));
+      const recess = Math.max(0, Math.round((D - medDepth) * 10) / 10);
+      sel.recessCm = recess;
+      if ($('cadSelRecess')) $('cadSelRecess').value = recess;
+      bobBuilder.render();
+      showToast(`Fundo recuado ${recess.toFixed(1)} cm — encostado no final do Médio (${medDepth.toFixed(1)} cm)!`);
+    });
   }
 
   if ($('btnCadCenter')) {

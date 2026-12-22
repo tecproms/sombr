@@ -2169,8 +2169,9 @@ class Bob3DViewer {
           this._addBoxWithEdges(o.w, o.h, t, ox, oy, bz, mdfBackMat);
         }
       } else if (o.isMdf && layer === 'back') {
-        const outer = isOutsideBounds(o);
-        const bz = (outer ? (-t / 2) : (t / 2)) - cz0;
+        const recess = Number(o.recessCm) || 0;
+        const outer = recess <= 0 && isOutsideBounds(o);
+        const bz = (recess > 0 ? (recess + t / 2) : (outer ? (-t / 2) : (t / 2))) - cz0;
         this._addBoxWithEdges(o.w, o.h, t, ox, oy, bz, mdfBackMat);
       } else if (o.kind === 'circle' || o.kind === 'oval') {
         const nm = o.name || '';
