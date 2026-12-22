@@ -840,16 +840,45 @@ class BobBuilder {
       this.state.objects.push({ id: this.uid(), kind: 'wall', isMdf: true, name: 'Lateral Dir', x: bw - t, y: t, w: t, h: bh - 2 * t });
     }
 
-    // Slot port divider if duto régua
+    // Slot port divider if duto régua (respects cfg.portPos: right, left, top, bottom, side_right, side_left)
+    const portPos = cfg.portPos || 'right';
+    let baffleX0 = t;
+    let baffleY0 = t;
     let baffleW = bw - 2 * t;
+    let baffleH = bh - 2 * t;
     if (cfg.boxType !== 'sealed' && cfg.portType === 'slot' && cfg.slotW > 0) {
-      const divX = bw - t - cfg.slotW - t;
-      this.state.objects.push({
-        id: this.uid(), kind: 'wall', isMdf: true, name: 'Duto Régua',
-        x: divX, y: t, w: t, h: bh - 2 * t,
-        cutDepthCm: Math.min(bd - 2 * t, calc.portLengthCm || 20)
-      });
-      baffleW = bw - 2 * t - cfg.slotW - t;
+      const portCutDepth = Math.min(bd - 2 * t, calc.portLengthCm || 20);
+      if (portPos === 'right') {
+        const divX = bw - t - cfg.slotW - t;
+        this.state.objects.push({
+          id: this.uid(), kind: 'wall', isMdf: true, name: 'Duto Régua',
+          x: divX, y: t, w: t, h: bh - 2 * t, cutDepthCm: portCutDepth
+        });
+        baffleW = bw - 2 * t - cfg.slotW - t;
+      } else if (portPos === 'left') {
+        const divX = t + cfg.slotW;
+        this.state.objects.push({
+          id: this.uid(), kind: 'wall', isMdf: true, name: 'Duto Régua',
+          x: divX, y: t, w: t, h: bh - 2 * t, cutDepthCm: portCutDepth
+        });
+        baffleX0 = divX + t;
+        baffleW = bw - 2 * t - cfg.slotW - t;
+      } else if (portPos === 'top') {
+        const divY = bh - t - cfg.slotW - t;
+        this.state.objects.push({
+          id: this.uid(), kind: 'wall', isMdf: true, name: 'Duto Régua',
+          x: t, y: divY, w: bw - 2 * t, h: t, cutDepthCm: portCutDepth
+        });
+        baffleH = bh - 2 * t - cfg.slotW - t;
+      } else if (portPos === 'bottom') {
+        const divY = t + cfg.slotW;
+        this.state.objects.push({
+          id: this.uid(), kind: 'wall', isMdf: true, name: 'Duto Régua',
+          x: t, y: divY, w: bw - 2 * t, h: t, cutDepthCm: portCutDepth
+        });
+        baffleY0 = divY + t;
+        baffleH = bh - 2 * t - cfg.slotW - t;
+      }
     }
 
     // Speaker cutout(s)
@@ -864,15 +893,15 @@ class BobBuilder {
       const sh = is6x9 ? 15.0 : cutDiam;
       let cx, cy;
       if (isVert) {
-        cx = t + baffleW / 2;
+        cx = baffleX0 + baffleW / 2;
         if (qty === 2) {
-          cy = bh / 2 + (i === 0 ? (sh / 2 + gapCm / 2) : -(sh / 2 + gapCm / 2));
+          cy = (baffleY0 + baffleH / 2) + (i === 0 ? (sh / 2 + gapCm / 2) : -(sh / 2 + gapCm / 2));
         } else {
-          cy = t + ((bh - 2 * t) / qty) * (i + 0.5);
+          cy = baffleY0 + (baffleH / qty) * (i + 0.5);
         }
       } else {
-        cx = t + (baffleW / qty) * (i + 0.5);
-        cy = bh / 2;
+        cx = baffleX0 + (baffleW / qty) * (i + 0.5);
+        cy = baffleY0 + baffleH / 2;
       }
       this.state.objects.push({
         id: this.uid(),
