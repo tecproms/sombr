@@ -1600,6 +1600,10 @@ if (bobBuilder) {
       else showToast('Posicione o objeto dentro de um quadrado ou entre divisórias para centralizar');
     });
   }
+  if ($('btnBobMirror')) $('btnBobMirror').addEventListener('click', () => {
+    if (bobBuilder.mirrorDoubleSide()) showToast('Caixa espelhada para o lado (2 câmaras simétricas)!');
+    else showToast('Puxe ou desenhe uma caixa primeiro para espelhar.');
+  });
   if ($('btnCadDup')) $('btnCadDup').addEventListener('click', () => bobBuilder.duplicateSelected());
   if ($('btnCadDel')) $('btnCadDel').addEventListener('click', () => bobBuilder.deleteSelected());
 

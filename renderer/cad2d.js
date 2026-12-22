@@ -927,6 +927,57 @@ class BobBuilder {
     this.onChange();
   }
 
+  // Mirror the entire box horizontally to the right (2 symmetric chambers sharing the center divider)
+  mirrorDoubleSide() {
+    if (!this.state.objects.length) return false;
+    this.pushUndo();
+    const t = this.state.woodCm;
+    const objs = this.state.objects;
+    const minX = Math.min(...objs.map(o => o.x));
+    const maxX = Math.max(...objs.map(o => o.x + o.w));
+    const totalW = maxX - minX;
+    if (totalW <= t * 2) return false;
+
+    // Mirror axis = center of the right-most wall (which becomes the shared Divisória Central)
+    const axisX = maxX - t / 2;
+    const newTotalW = 2 * totalW - t;
+    const tol = 0.6;
+    const additions = [];
+
+    objs.forEach(o => {
+      const isHorizSpanFull = o.kind === 'wall' && o.w > o.h && Math.abs(o.x - minX) <= tol && Math.abs((o.x + o.w) - maxX) <= tol;
+      const isHorizSpanInner = o.kind === 'wall' && o.w > o.h && Math.abs(o.x - (minX + t)) <= tol && Math.abs((o.x + o.w) - (maxX - t)) <= tol;
+      const isRightOuterWall = o.kind === 'wall' && o.h >= o.w && Math.abs((o.x + o.w) - maxX) <= tol;
+      const isFullBack = o.isMdf && (o.layer === 'back' || /fundo|traseira/i.test(o.name)) && Math.abs(o.w - totalW) <= (2 * t + tol);
+
+      if (isHorizSpanFull) {
+        // Extend Tampo / Base to full double width (1 continuous piece)
+        o.w = this.snap(newTotalW);
+      } else if (isHorizSpanInner) {
+        // Extend inner Tampo / Base between outer sides
+        o.w = this.snap(newTotalW - 2 * t);
+      } else if (isFullBack) {
+        // Extend Fundo MDF to 1 single continuous rear panel
+        o.w = this.snap(o.w + totalW - t);
+      } else if (isRightOuterWall) {
+        // Right outer wall becomes the shared center divider
+        o.name = 'Divisória Central';
+      } else {
+        // Mirror everything else (Lateral Esq -> Lateral Dir, Duto Régua, Frente MDF, Falantes, etc.)
+        const mx = this.snap(2 * axisX - (o.x + o.w));
+        const copy = { ...o, id: this.uid(), x: mx };
+        if (/lateral esq/i.test(o.name)) copy.name = 'Lateral Dir';
+        additions.push(copy);
+      }
+    });
+
+    this.state.objects.push(...additions);
+    this.setSelection([]);
+    this.render();
+    this.onChange();
+    return true;
+  }
+
   // World (cm, y-up) <-> Screen (px, y-down)
   _computeView(W, H) {
     const objs = this.state.objects;
