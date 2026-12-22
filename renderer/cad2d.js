@@ -485,6 +485,7 @@ class BobBuilder {
       kind: obj.kind || 'wall',
       layer: obj.layer || (obj.kind === 'wall' ? 'wall' : (obj.isMdf ? 'front' : 'cutout')),
       isMdf: obj.isMdf !== undefined ? obj.isMdf : (obj.kind === 'wall'),
+      qty: Math.max(1, parseInt(obj.qty) || 1),
       name: obj.name || 'Peça',
       x: this.snap(obj.x ?? 10),
       y: this.snap(obj.y ?? 10),
@@ -850,14 +851,13 @@ class BobBuilder {
 
     s.objects.forEach(o => {
       if (!o.isMdf) return;
+      const q = Math.max(1, parseInt(o.qty) || 1);
       if (o.kind === 'wall') {
-        // Wall/divider: length is the longer of (w, h), width is depthCm (or cutDepthCm)
         const len = Math.max(o.w, o.h);
         const depth = o.cutDepthCm || s.depthCm;
-        list.push({ name: o.name, qty: 1, w: r(depth), h: r(len) });
+        list.push({ name: o.name, qty: q, w: r(depth), h: r(len) });
       } else {
-        // Front / Back panel MDF rectangle: exact w x h
-        list.push({ name: o.name, qty: 1, w: r(o.w), h: r(o.h) });
+        list.push({ name: o.name, qty: q, w: r(o.w), h: r(o.h) });
       }
     });
 
@@ -869,8 +869,9 @@ class BobBuilder {
       else grouped.push({ ...p });
     });
 
+    const hasBack = s.objects.some(o => o.isMdf && (o.layer === 'back' || o.layer === 'both' || /fundo|traseira/i.test(o.name)));
     const totalAreaM2 = grouped.reduce((sum, p) => sum + (p.w * p.h * p.qty) / 10000, 0);
-    return { list: grouped, totalAreaM2 };
+    return { list: grouped, totalAreaM2, hasBack };
   }
 
   render() {
@@ -940,6 +941,9 @@ class BobBuilder {
         } else if (layer === 'back' && o.isMdf) {
           ctx.fillStyle = isSel ? 'rgba(220,38,38,0.26)' : 'rgba(239,68,68,0.14)';
           ctx.strokeStyle = isSel ? '#b91c1c' : '#dc2626';
+        } else if (layer === 'both' && o.isMdf) {
+          ctx.fillStyle = isSel ? 'rgba(147,51,234,0.26)' : 'rgba(168,85,247,0.16)';
+          ctx.strokeStyle = isSel ? '#7e22ce' : '#9333ea';
         } else {
           ctx.fillStyle = 'rgba(255,255,255,0.2)';
           ctx.strokeStyle = isSel ? '#0284c7' : '#0f172a';
@@ -964,10 +968,11 @@ class BobBuilder {
         ctx.stroke();
       }
 
-      // Label + size
+      // Label + size + qty
+      const qTag = (o.qty && o.qty > 1) ? ` [${o.qty}×]` : '';
       const label = o.kind === 'wall'
-        ? `${Math.max(o.w, o.h).toFixed(1)}`
-        : `${o.name} (${o.w.toFixed(1)}×${o.h.toFixed(1)})`;
+        ? `${Math.max(o.w, o.h).toFixed(1)}${qTag}`
+        : `${o.name}${qTag} (${o.w.toFixed(1)}×${o.h.toFixed(1)})`;
       if (pw > 26 || ph > 26) {
         ctx.fillStyle = isSel ? '#0369a1' : '#1d4ed8';
         ctx.font = 'bold 9px "Segoe UI", sans-serif';

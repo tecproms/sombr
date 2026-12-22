@@ -1346,6 +1346,10 @@ function renderBobCutTableAndSel() {
       : '<tr><td colspan="5" class="text-center" style="color:var(--muted);">Clique em "📥 Puxar do Grave" ou adicione divisórias/formas</td></tr>';
   }
 
+  if ($('bobWarnBack')) {
+    $('bobWarnBack').style.display = (res.list.length > 0 && !res.hasBack) ? 'inline' : 'none';
+  }
+
   // Selected object inspector
   const sel = bobBuilder.getSelected();
   if ($('cadSelFields')) {
@@ -1355,6 +1359,9 @@ function renderBobCutTableAndSel() {
       if (document.activeElement !== $('cadSelName')) $('cadSelName').value = sel.name;
       if ($('cadSelLayer') && document.activeElement !== $('cadSelLayer')) {
         $('cadSelLayer').value = sel.layer || (sel.kind === 'wall' ? 'wall' : (sel.isMdf ? 'front' : 'cutout'));
+      }
+      if ($('cadSelQty') && document.activeElement !== $('cadSelQty')) {
+        $('cadSelQty').value = sel.qty || 1;
       }
       if (document.activeElement !== $('cadSelX')) $('cadSelX').value = sel.x;
       if (document.activeElement !== $('cadSelY')) $('cadSelY').value = sel.y;
@@ -1485,9 +1492,23 @@ if (bobBuilder) {
       const layer = $('cadSelLayer').value;
       sel.layer = layer;
       sel.isMdf = layer !== 'cutout';
+      if (layer === 'both') sel.qty = 2;
+      else if (sel.qty === 2 && (layer === 'front' || layer === 'back')) sel.qty = 1;
       bobBuilder.render();
       renderBobCutTableAndSel();
     });
+  }
+
+  if ($('cadSelQty')) {
+    const qtyHandler = () => {
+      const sel = bobBuilder.getSelected();
+      if (!sel) return;
+      sel.qty = Math.max(1, parseInt($('cadSelQty').value) || 1);
+      bobBuilder.render();
+      renderBobCutTableAndSel();
+    };
+    $('cadSelQty').addEventListener('input', qtyHandler);
+    $('cadSelQty').addEventListener('change', qtyHandler);
   }
 
   if ($('btnCadCenter')) {
