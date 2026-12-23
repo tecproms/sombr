@@ -1429,9 +1429,12 @@ function renderBobCutTableAndSel() {
       }
       if ($('cadSelDepthWrap')) {
         const isWall = sel.kind === 'wall';
-        $('cadSelDepthWrap').style.display = isWall ? 'block' : 'none';
+        $('cadSelDepthWrap').style.display = isWall ? 'grid' : 'none';
         if (isWall && document.activeElement !== $('cadSelDepth')) {
           $('cadSelDepth').value = sel.cutDepthCm != null ? sel.cutDepthCm : bobBuilder.state.depthCm;
+        }
+        if (isWall && $('cadSelBend') && document.activeElement !== $('cadSelBend')) {
+          $('cadSelBend').value = sel.bendLenCm != null ? sel.bendLenCm : 0;
         }
       }
       if ($('cadSelRecessWrap')) {
@@ -1619,6 +1622,19 @@ if (bobBuilder) {
     };
     $('cadSelDepth').addEventListener('input', depthHandler);
     $('cadSelDepth').addEventListener('change', depthHandler);
+  }
+
+  if ($('cadSelBend')) {
+    const bendHandler = () => {
+      const sel = bobBuilder.getSelected();
+      if (!sel || sel.kind !== 'wall') return;
+      const val = parseFloat($('cadSelBend').value);
+      sel.bendLenCm = (Number.isFinite(val) && val > 0) ? val : 0;
+      bobBuilder.render();
+      renderBobCutTableAndSel();
+    };
+    $('cadSelBend').addEventListener('input', bendHandler);
+    $('cadSelBend').addEventListener('change', bendHandler);
   }
 
   if ($('cadSelRecess')) {

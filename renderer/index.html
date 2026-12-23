@@ -740,9 +740,15 @@
             <label>Diâmetro em Polegadas (ex: 6, 8, 10, 12, 15)</label>
             <input id="cadSelPol" type="number" step="0.5" min="2" max="24" placeholder="Pol" class="mono" />
           </div>
-          <div id="cadSelDepthWrap" class="field" style="margin-bottom:6px;display:none;">
-            <label>Profundidade da Divisória / Parede (cm)</label>
-            <input id="cadSelDepth" type="number" step="0.5" min="1" placeholder="Padrão da caixa" class="mono" />
+          <div id="cadSelDepthWrap" class="grid-2" style="margin-bottom:6px;display:none;">
+            <div class="field">
+              <label>Profundidade (cm)</label>
+              <input id="cadSelDepth" type="number" step="0.5" min="1" placeholder="Padrão" class="mono" />
+            </div>
+            <div class="field">
+              <label>Curva L Duto (cm)</label>
+              <input id="cadSelBend" type="number" step="0.5" min="0" placeholder="0 (reto)" class="mono" title="Comprimento da Peça L no final do duto (0 = sem curva)" />
+            </div>
           </div>
           <div id="cadSelRecessWrap" class="field" style="margin-bottom:6px;display:none;">
             <label id="cadSelRecessLabel">Recuo p/ Dentro (cm)</label>
@@ -824,9 +830,9 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-  <script src="engine.js?v=20261222aw"></script>
-  <script src="cad2d.js?v=20261222aw"></script>
-  <script src="maxcut.js?v=20261222aw"></script>
-  <script src="app.js?v=20261222aw"></script>
+  <script src="engine.js?v=20261222ax"></script>
+  <script src="cad2d.js?v=20261222ax"></script>
+  <script src="maxcut.js?v=20261222ax"></script>
+  <script src="app.js?v=20261222ax"></script>
 </body>
 </html>
